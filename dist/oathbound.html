@@ -1,0 +1,3040 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oathbound</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English+SC&family=UnifrakturMaguntia&display=swap">
+<style>
+/* Oathbound — an illuminated manuscript.
+ * Layout: a single vellum leaf, centered, ruled like a scriptorium page; the
+ * war map is a chart pinned above its orders. Rubrics in vermilion, initials
+ * and borders in gold leaf, the player's banner in lapis. */
+:root {
+  --vellum: #e9dfc3;        /* the page */
+  --vellum-deep: #ddd0ae;   /* shadowed vellum, panels */
+  --ground: #cdbf9b;        /* behind the leaf */
+  --ink: #2b2016;           /* iron-gall ink */
+  --ink-soft: #5b4b38;
+  --rubric: #a8351b;        /* vermilion rubrication */
+  --gold: #a87c1f;          /* gold leaf */
+  --gold-bright: #c99a32;
+  --lapis: #23449c;         /* ultramarine: the player */
+  --verdigris: #4d6a4a;
+  --sea: #d3d6c2;
+  --sea-ink: #8f9a86;
+  --scrim: rgba(43, 32, 22, .45);
+
+  --f-display: "IM Fell English SC", "IM Fell English", Georgia, "Times New Roman", serif;
+  --f-body: "EB Garamond", Garamond, Georgia, "Times New Roman", serif;
+  --f-initial: "UnifrakturMaguntia", "IM Fell English", Georgia, serif;
+
+  --leaf-w: 42rem;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vellum: #231d15; --vellum-deep: #2d261c; --ground: #16120d;
+    --ink: #eadcbc; --ink-soft: #b9a888;
+    --rubric: #e2673f; --gold: #d6aa4a; --gold-bright: #e8c063;
+    --lapis: #87a2ec; --verdigris: #8fb08a;
+    --sea: #1a1f1d; --sea-ink: #3c4842; --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --vellum: #231d15; --vellum-deep: #2d261c; --ground: #16120d;
+  --ink: #eadcbc; --ink-soft: #b9a888;
+  --rubric: #e2673f; --gold: #d6aa4a; --gold-bright: #e8c063;
+  --lapis: #87a2ec; --verdigris: #8fb08a;
+  --sea: #1a1f1d; --sea-ink: #3c4842; --scrim: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--ground);
+  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--vellum) 35%, transparent), transparent 70%);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 1.15rem;
+  line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 4rem;
+  min-height: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10;
+  background: var(--ground);
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 3px; }
+
+.eyebrow {
+  font-family: var(--f-display); font-size: .78rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--rubric);
+}
+
+/* ------------------------------------------------------------ top bar */
+.topbar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  max-width: var(--leaf-w); margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .6rem 0; background: var(--ground);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.tb-mark {
+  background: none; border: 0; padding: .2rem 0; cursor: pointer;
+  font-family: var(--f-display); font-size: 1.15rem; letter-spacing: .06em; color: var(--rubric);
+}
+.tb-right { display: flex; gap: .4rem; min-width: 0; }
+.tb-btn {
+  background: none; border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 2px;
+  padding: .25rem .6rem; font-family: var(--f-display); font-size: .85rem; letter-spacing: .04em; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12rem;
+}
+.tb-btn:hover { border-color: var(--gold); }
+
+/* ------------------------------------------------------------ the leaf */
+.leaf {
+  position: relative;
+  max-width: var(--leaf-w); margin: 1.2rem auto 0;
+  background: var(--vellum);
+  padding: 2.2rem clamp(1.1rem, 5vw, 3.2rem) 2.4rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 70%, transparent);
+  box-shadow: 0 0 0 5px var(--vellum), 0 0 0 6px color-mix(in srgb, var(--gold) 55%, transparent), 0 18px 40px -18px rgba(0, 0, 0, .45);
+  animation: turn .45s ease-out both;
+}
+@keyframes turn { from { transform: translateY(6px); } to { transform: none; } }
+
+.folio {
+  text-align: center; margin-bottom: 1rem;
+  font-family: var(--f-display); font-size: .85rem; letter-spacing: .18em; text-transform: uppercase; color: var(--rubric);
+}
+.folio span { display: inline-block; padding: 0 .9rem; border-left: 1px solid var(--gold); border-right: 1px solid var(--gold); }
+
+.miniature { display: flex; justify-content: center; margin: .2rem 0 1rem; }
+.glyph { width: 4.2rem; height: 4.2rem; padding: .55rem; border-radius: 50%;
+  border: 1.5px solid var(--gold); box-shadow: inset 0 0 0 3px var(--vellum), inset 0 0 0 4px color-mix(in srgb, var(--gold) 60%, transparent);
+  background: var(--vellum-deep); }
+.miniature.small .glyph { width: 3.2rem; height: 3.2rem; }
+.glyph .ink { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.glyph .rub { stroke: var(--rubric); }
+.glyph .fill { fill: var(--ink); }
+.glyph .rub-fill { fill: var(--rubric); stroke: var(--rubric); }
+.glyph .dot { fill: var(--vellum); stroke: none; }
+
+.prose { max-width: 36rem; margin: 0 auto; }
+.prose p { margin: 0 0 .95em; text-wrap: pretty; }
+.prose p.first::after { content: ""; display: table; clear: both; }
+.initial {
+  float: left; font-family: var(--f-initial); font-size: 3.6em; line-height: .82; font-weight: 400;
+  color: var(--rubric); margin: .06em .12em 0 0; padding: .08em .12em .04em;
+  border: 1px solid var(--gold); background: var(--vellum-deep);
+  box-shadow: inset 0 0 0 2px var(--vellum), inset 0 0 0 3px color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.act-head {
+  text-align: center; font-family: var(--f-display); font-size: 2rem; letter-spacing: .3em; color: var(--rubric); margin: .2em 0 .6em;
+}
+.act-head.small { font-size: 1.4rem; margin: 0 0 .3em; }
+.prose strong { color: var(--rubric); font-weight: 600; }
+
+.check-banner {
+  text-align: center; font-style: italic; font-size: .95rem; margin: -.3rem auto .6rem; max-width: 30rem;
+  color: var(--ink-soft);
+}
+.check-banner.ok::before, .check-banner.no::before { font-style: normal; margin-right: .4em; }
+.check-banner.ok::before { content: "✦"; color: var(--gold); }
+.check-banner.no::before { content: "✕"; color: var(--rubric); }
+
+/* ------------------------------------------------------------ choices */
+.choices { list-style: none; margin: 1.6rem auto 0; padding: 0; max-width: 36rem; display: grid; gap: .55rem;
+  border-top: 1px solid color-mix(in srgb, var(--gold) 60%, transparent); padding-top: 1.2rem; }
+.choice {
+  width: 100%; text-align: left; cursor: pointer;
+  display: grid; grid-template-columns: 1.4rem 1fr; column-gap: .4rem; row-gap: .1rem; align-items: baseline;
+  background: none; border: 1px solid transparent; border-radius: 2px; padding: .55rem .7rem .55rem .4rem;
+  transition: background .15s, border-color .15s;
+}
+.choice:hover:not(:disabled), .choice:focus-visible { background: var(--vellum-deep); border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
+.choice:active:not(:disabled) { transform: translateY(1px); }
+.choice:disabled { cursor: not-allowed; opacity: .55; }
+.pil { color: var(--rubric); font-size: 1.2rem; line-height: 1; grid-row: span 2; }
+.ct { min-width: 0; }
+.cmeta { grid-column: 2; font-size: .86rem; color: var(--ink-soft); font-style: italic; }
+.cmeta b { font-style: normal; color: var(--rubric); font-weight: 500; }
+.gilt { color: var(--gold); font-style: normal; font-family: var(--f-display); letter-spacing: .03em; }
+.choice.known .pil { color: var(--gold); }
+
+/* ------------------------------------------------------------ buttons */
+.btn {
+  cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
+  font-family: var(--f-display); font-size: 1rem; letter-spacing: .05em;
+  padding: .6rem 1.1rem; border-radius: 2px;
+  background: var(--vellum-deep); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); color: var(--ink);
+}
+.btn small { font-family: var(--f-body); font-size: .78rem; letter-spacing: 0; color: var(--ink-soft); font-style: italic; }
+.btn:hover:not(:disabled) { border-color: var(--gold); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: var(--rubric); color: var(--vellum); border-color: var(--rubric); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--rubric) 85%, var(--ink)); }
+.btn.ghost { background: none; }
+.btn.wide { width: 100%; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.row.center { justify-content: center; }
+.col { display: grid; gap: .5rem; margin: .6rem 0; }
+
+/* ------------------------------------------------------------ title */
+.title-leaf {
+  max-width: 64rem; margin: 1.5rem auto 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2.4rem; align-items: center;
+}
+.title-map { min-width: 0; }
+.title-map .isle { width: 100%; height: auto; display: block; max-height: 82vh; }
+.title-words { min-width: 0; }
+.wordmark { font-family: var(--f-display); font-weight: 400; font-size: clamp(3rem, 9vw, 5.4rem); line-height: 1; margin: .3rem 0 1rem; color: var(--ink); letter-spacing: .02em; }
+.wordmark .initial.big { float: none; font-size: 1.25em; padding: 0 .1em; margin-right: .03em; vertical-align: -.08em; }
+.tagline { font-size: 1.25rem; max-width: 30rem; margin: 0 0 1.6rem; }
+.title-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.title-progress { font-style: italic; color: var(--ink-soft); font-size: .95rem; margin-top: 1.4rem; }
+.confirm { margin-top: 1rem; padding: 1rem; border: 1px solid var(--gold); background: var(--vellum); max-width: 30rem; }
+.confirm p { margin: 0; }
+@media (max-width: 760px) {
+  .title-leaf { grid-template-columns: 1fr; gap: 1rem; }
+  .title-map { max-width: 22rem; margin: 0 auto; width: 100%; }
+  .title-map .isle { max-height: 46vh; }
+}
+
+/* ------------------------------------------------------------ naming */
+.name-form { max-width: 24rem; margin: 1.4rem auto 0; display: grid; gap: .6rem; }
+.name-form input {
+  font-family: var(--f-display); font-size: 1.6rem; text-align: center; padding: .4rem;
+  background: transparent; color: var(--ink); border: 0; border-bottom: 2px solid var(--rubric); border-radius: 0;
+}
+.name-form input:focus { outline: none; border-bottom-color: var(--gold-bright); }
+
+/* ------------------------------------------------------------ duel + joust */
+.duel-title { font-family: var(--f-display); font-weight: 400; text-align: center; font-size: 1.45rem; line-height: 1.25; margin: 0 0 1rem; text-wrap: balance; }
+.duel-title em { font-family: var(--f-body); color: var(--rubric); font-size: .85em; padding: 0 .2em; }
+.lesson { border: 1px dashed color-mix(in srgb, var(--gold) 80%, transparent); padding: .6rem .9rem; margin: 0 0 1rem; font-size: .98rem; background: var(--vellum-deep); }
+.lesson p { margin: .2rem 0; }
+.combatants { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+.fighter { display: grid; gap: .25rem; min-width: 0; }
+.fighter.them { text-align: right; justify-items: end; }
+.fname { font-family: var(--f-display); font-size: 1.02rem; overflow-wrap: anywhere; }
+.fnum { font-size: .82rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.bar { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; }
+.bar i { width: .6rem; height: .85rem; border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent); }
+.bar.hp i.on { background: var(--rubric); border-color: var(--rubric); }
+.fighter.you .bar.hp i.on { background: var(--lapis); border-color: var(--lapis); }
+.bar.sta i { width: .85rem; height: .85rem; border-radius: 50%; }
+.bar.sta i.on { background: var(--gold-bright); border-color: var(--gold); }
+.bar.stat i { width: .7rem; height: .55rem; }
+.bar.stat i.on { background: var(--ink); }
+.tell { text-align: center; margin: .4rem 0 1rem; font-size: 1.15rem; }
+.tell em { display: inline-block; margin: .2rem 0; }
+.read { font-size: .85rem; color: var(--ink-soft); }
+.moves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.moves.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.move {
+  cursor: pointer; display: grid; gap: .2rem; padding: .7rem .5rem; text-align: center;
+  background: var(--vellum-deep); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 2px;
+}
+.move:hover:not(:disabled) { border-color: var(--gold); background: color-mix(in srgb, var(--vellum-deep) 70%, var(--gold) 12%); }
+.move:disabled { opacity: .45; cursor: not-allowed; }
+.mname { font-family: var(--f-display); font-size: 1.08rem; color: var(--rubric); }
+.mnote { font-size: .8rem; color: var(--ink-soft); line-height: 1.25; }
+.exlog { list-style: none; padding: 0; margin: 1.2rem 0 0; font-size: .95rem; display: grid; gap: .3rem; }
+.exlog li:first-child { color: var(--ink); }
+.exlog li:not(:first-child) { color: var(--ink-soft); opacity: .8; }
+.exlog .eyebrow { margin-right: .3rem; }
+.duel-result { text-align: center; padding: .6rem 0; }
+.duel-result.ok .act-head { color: var(--gold); }
+
+.score { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--f-display); font-size: 1.05rem; margin: 0 0 .8rem; gap: .5rem; }
+.score b { font-size: 1.5rem; color: var(--rubric); font-variant-numeric: tabular-nums; }
+.lane { margin: 1rem 0; padding: 1.4rem 0; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); }
+.track { position: relative; height: 2.6rem; background: repeating-linear-gradient(90deg, var(--vellum-deep) 0 18px, color-mix(in srgb, var(--vellum-deep) 60%, var(--ink) 10%) 18px 20px); border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent); }
+.zone { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--gold-bright) 45%, transparent); border-left: 1px solid var(--gold); border-right: 1px solid var(--gold); }
+.zone-core { position: absolute; top: 25%; bottom: 25%; background: var(--gold); }
+.marker { position: absolute; top: -.5rem; bottom: -.5rem; left: 0; width: 4px; margin-left: -2px; background: var(--rubric); box-shadow: 0 0 0 2px var(--vellum); }
+.pass-report { font-style: italic; text-align: center; margin: 0 0 1rem; }
+.joust-actions { display: grid; gap: .5rem; justify-items: center; }
+.joust-actions .moves { width: 100%; }
+.lance-btn { padding-block: 1.1rem; font-size: 1.2rem; }
+
+/* ------------------------------------------------------------ the war */
+.war { max-width: 60rem; margin: 1rem auto 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: "head head" "map panel" "map foot"; gap: 1rem 1.4rem; align-items: start; }
+.war-head { grid-area: head; background: var(--vellum); border: 1px solid color-mix(in srgb, var(--gold) 70%, transparent); padding: .8rem 1rem; display: grid; grid-template-columns: auto 1fr; gap: .4rem 1.4rem; align-items: center; }
+.wh-season { display: grid; }
+.wh-season b { font-family: var(--f-display); font-weight: 400; font-size: 1.3rem; }
+.winter { font-size: .82rem; font-style: italic; color: var(--lapis); }
+.wh-stats { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; margin: 0; justify-content: flex-end; }
+.wh-stats div { display: grid; }
+.wh-stats dt { font-family: var(--f-display); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; color: var(--rubric); }
+.wh-stats dd { margin: 0; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.objective { grid-column: 1 / -1; margin: 0; font-size: 1rem; border-top: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); padding-top: .4rem; }
+.objective .eyebrow { margin-right: .4rem; }
+.war-map { grid-area: map; background: var(--vellum); border: 1px solid color-mix(in srgb, var(--gold) 70%, transparent); padding: .4rem; min-width: 0; }
+.war-map .isle { width: 100%; height: auto; display: block; touch-action: manipulation; }
+.war-panel { grid-area: panel; background: var(--vellum); border: 1px solid color-mix(in srgb, var(--gold) 70%, transparent); padding: 1rem; min-width: 0; }
+.war-foot { grid-area: foot; display: grid; gap: .8rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: .88rem; }
+.legend i { display: inline-block; width: .75rem; height: .75rem; background: var(--house); margin-right: .3rem; vertical-align: -.05rem; border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent); }
+.terr h3 { font-family: var(--f-display); font-weight: 400; font-size: 1.4rem; margin: 0 0 .5rem; display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; }
+.badge { font-family: var(--f-display); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--vellum); background: var(--rubric); padding: .1rem .45rem; }
+.terr-rows { margin: 0 0 .8rem; display: grid; gap: .15rem; }
+.terr-rows div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 25%, transparent); padding: .15rem 0; }
+.terr-rows dt { color: var(--ink-soft); }
+.terr-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.actions .btn { padding: .5rem .3rem; font-size: .92rem; text-align: center; }
+.hint { font-size: .92rem; color: var(--ink-soft); font-style: italic; margin: .6rem 0 0; }
+.k-move { color: var(--gold); font-style: normal; font-weight: 600; }
+.k-hit { color: var(--rubric); font-style: normal; font-weight: 600; }
+.notice { margin: 0 0 .7rem; padding: .5rem .7rem; border-left: 3px solid var(--rubric); background: var(--vellum-deep); font-size: .95rem; }
+@media (max-width: 820px) {
+  .war { grid-template-columns: 1fr; grid-template-areas: "head" "map" "panel" "foot"; }
+  .war-head { grid-template-columns: 1fr; }
+  .wh-stats { justify-content: flex-start; }
+}
+@media (max-width: 420px) { .actions { grid-template-columns: 1fr; } .moves { grid-template-columns: 1fr; } }
+
+/* map */
+.isle .sea { fill: var(--sea); }
+.isle .sea-wave { fill: none; stroke: var(--sea-ink); stroke-width: 1; opacity: .55; }
+.isle .ripple { fill: none; stroke: var(--sea-ink); }
+.isle .ripple.r1 { stroke-width: 42; opacity: .16; }
+.isle .ripple.r2 { stroke-width: 20; opacity: .22; }
+.isle .land { fill: var(--vellum); }
+.isle .coastline { fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linejoin: round; }
+.isle .cell { fill: var(--house); fill-opacity: .2; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 1.4; stroke-dasharray: 5 4; cursor: pointer; transition: fill-opacity .15s; }
+.isle .cell.mine { fill: var(--lapis); fill-opacity: .32; }
+.isle .cell.wild { fill: var(--ink); fill-opacity: .08; cursor: default; }
+.isle .cell:hover { fill-opacity: .36; }
+.isle .cell.sel { stroke: var(--gold-bright); stroke-width: 6; stroke-dasharray: none; fill-opacity: .42; }
+.isle .cell.can-move { stroke: var(--gold); stroke-width: 4; stroke-dasharray: none; }
+.isle .cell.can-hit { stroke: var(--rubric); stroke-width: 4; stroke-dasharray: none; }
+.isle .mountain path { fill: color-mix(in srgb, var(--ink) 16%, var(--vellum)); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; pointer-events: none; }
+.isle .mountain .smoke { fill: none; stroke: var(--ink-soft); stroke-dasharray: 3 4; }
+.isle .region-label { font-family: var(--f-display); font-size: 30px; letter-spacing: 6px; fill: var(--ink); opacity: .42; text-anchor: middle; pointer-events: none; text-transform: uppercase; }
+.isle .seal { pointer-events: none; }
+.isle .wax { fill: var(--house); stroke: var(--vellum); stroke-width: 3; }
+.isle .seal.mine .wax { fill: var(--lapis); stroke: var(--gold-bright); stroke-width: 4; }
+.isle .troops { font-family: var(--f-body); font-size: 24px; font-weight: 600; fill: #f5ecd6; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.isle .tname { font-family: var(--f-display); font-size: 19px; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--vellum); stroke-width: 5px; stroke-linejoin: round; }
+.isle .walls { font-size: 15px; fill: var(--ink); text-anchor: middle; }
+.isle .keep { fill: var(--ink); }
+.isle .target-ring { fill: none; stroke: var(--rubric); stroke-width: 3; stroke-dasharray: 6 5; }
+.isle .knight-pin path { fill: var(--gold-bright); stroke: var(--ink); stroke-width: 2; }
+.isle .knight-pin text { font-family: var(--f-display); font-size: 14px; text-anchor: middle; fill: var(--ink); }
+.isle .cartouche text { font-family: var(--f-display); fill: var(--ink); }
+.isle .cart-title { font-size: 44px; letter-spacing: 3px; }
+.isle .cart-sub { font-size: 20px; font-style: italic; font-family: var(--f-body); fill: var(--ink-soft); }
+.isle .compass circle { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.isle .compass path { fill: var(--rubric); stroke: var(--ink); stroke-width: 1.5; }
+.isle .compass path.ew { fill: var(--vellum); }
+.isle .compass text { font-family: var(--f-display); font-size: 20px; text-anchor: middle; fill: var(--ink); }
+.isle.mini .cell { cursor: default; fill-opacity: .26; }
+.isle.mini .tname { font-size: 22px; }
+
+/* ------------------------------------------------------------ dialogs */
+.scrim { position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); overflow-y: auto; }
+.sheet { width: 100%; max-width: 32rem; background: var(--vellum); border: 1px solid var(--gold); box-shadow: 0 0 0 4px var(--vellum), 0 0 0 5px color-mix(in srgb, var(--gold) 55%, transparent), 0 20px 60px rgba(0, 0, 0, .4); padding: 1.4rem 1.3rem; max-height: calc(100dvh - 32px); overflow-y: auto; animation: turn .3s ease-out both; }
+.sheet h3 { font-family: var(--f-display); font-weight: 400; font-size: 1.5rem; margin: .1rem 0 .6rem; text-wrap: balance; }
+.sheet .sub { margin: -.3rem 0 1rem; color: var(--ink-soft); font-style: italic; }
+.sheet > .btn.primary:last-child { margin-top: 1rem; }
+.sheet .choices { margin-top: 1rem; }
+.sheet .prose p { margin-bottom: .7em; }
+.sheet.battle .moves { margin-bottom: .8rem; }
+.odds { font-style: italic; }
+.challenge { display: flex; gap: .6rem; align-items: flex-start; margin: .4rem 0 1rem; padding: .6rem; border: 1px dashed var(--gold); font-size: .98rem; cursor: pointer; }
+.challenge input { margin-top: .35rem; accent-color: var(--rubric); }
+.rounds, .dispatch { padding-left: 1.2rem; margin: .5rem 0 1rem; display: grid; gap: .2rem; font-size: .98rem; }
+.rounds { list-style: none; padding: 0; }
+.dispatch li.mine { color: var(--rubric); }
+.stats { display: grid; gap: .3rem; margin: 0 0 1.2rem; }
+.stats div { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.stats dt { font-family: var(--f-display); }
+.stats dd { margin: 0; display: flex; gap: .6rem; align-items: center; font-variant-numeric: tabular-nums; }
+.rels { list-style: none; padding: 0; margin: .4rem 0 1rem; display: grid; gap: .2rem; }
+.rels li { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 25%, transparent); }
+.rels b { font-weight: 500; color: var(--rubric); font-family: var(--f-display); font-size: .95rem; }
+
+/* ------------------------------------------------------------ chronicle */
+.life { margin: 0 0 1.2rem; padding-left: 1.5rem; display: grid; gap: .3rem; }
+.life li::marker { color: var(--rubric); font-family: var(--f-display); }
+.end-title { font-family: var(--f-display); font-weight: 400; text-align: center; font-size: 1.8rem; margin: 0 0 1.2rem; text-wrap: balance; }
+.end .life { max-width: 36rem; margin: 0 auto 1.6rem; }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: 0 0 1.6rem; text-align: center; }
+.tally.one { grid-template-columns: 1fr; text-align: left; }
+.tally div { display: grid; gap: .1rem; padding: .7rem; border: 1px solid color-mix(in srgb, var(--gold) 70%, transparent); background: var(--vellum-deep); min-width: 0; }
+.tally b { font-family: var(--f-display); font-weight: 400; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.tally small { font-size: .82rem; color: var(--ink-soft); font-style: italic; }
+@media (max-width: 600px) { .tally { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------------------------ toasts */
+.toasts { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: grid; gap: .35rem; justify-items: center; pointer-events: none; width: min(26rem, calc(100% - 32px)); }
+.toast { font-family: var(--f-display); font-size: .95rem; letter-spacing: .03em; padding: .35rem .9rem; background: var(--vellum); border: 1px solid var(--gold); box-shadow: 0 6px 18px rgba(0, 0, 0, .25); animation: toast 3.1s ease both; }
+.toast.up::before { content: "✦ "; color: var(--gold); }
+.toast.down::before { content: "✕ "; color: var(--rubric); }
+@keyframes toast { 0% { opacity: 0; transform: translateY(8px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .leaf, .sheet, .toast { animation: none; }
+  .toast { opacity: 1; }
+}
+
+</style>
+</head>
+<body>
+<nav id="topbar" class="topbar" hidden></nav>
+  <main id="app"></main>
+  <div id="overlay" hidden></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+<script>
+/* js/map.js */
+/* Oathbound — the isle of Hallowmere.
+ * Geography is canon: the island outline and territory borders are generated
+ * from fixed seeds, so every playthrough shares the same map.
+ * Borders are a Voronoi diagram of the territory sites, clipped to the coast.
+ */
+(function (OB) {
+  'use strict';
+
+  const W = 1000, H = 1300;
+
+  const HOUSES = {
+    halloran: { name: 'House Halloran', short: 'Halloran', sigil: 'The Golden Bell', color: '#b98a1e', seat: 'emberhold', region: 'heartvale' },
+    corvane:  { name: 'House Corvane',  short: 'Corvane',  sigil: 'The Black Heron', color: '#2f5552', seat: 'heronmere', region: 'fenmarch' },
+    thorne:   { name: 'House Thorne',   short: 'Thorne',   sigil: 'The Red Bramble', color: '#a3311d', seat: 'thornhold', region: 'highmoors' },
+    merrow:   { name: 'House Merrow',   short: 'Merrow',   sigil: 'The Silver Eel',  color: '#4f7596', seat: 'merrowport', region: 'saltreach' },
+    ostry:    { name: 'House Ostry',    short: 'Ostry',    sigil: 'The Grey Owl',    color: '#6c5a80', seat: 'owlspire', region: 'ashcliffs' },
+    dunmore:  { name: 'House Dunmore',  short: 'Dunmore',  sigil: 'The Iron Key',    color: '#5d5b4e', seat: 'ironkey', region: 'gatelands' },
+    player:   { name: 'Your Holding',   short: 'You',      sigil: 'Your Banner',     color: '#2446a6' },
+    wild:     { name: 'The Crownfell',  short: 'Wild',     sigil: 'None',            color: '#7d7466' }
+  };
+
+  const REGIONS = {
+    heartvale: { name: 'The Heartvale', label: [520, 875] },
+    fenmarch:  { name: 'The Fenmarch',  label: [205, 690] },
+    highmoors: { name: 'The Highmoors', label: [400, 175] },
+    gatelands: { name: 'The Gatelands', label: [775, 250] },
+    ashcliffs: { name: 'The Ashcliffs', label: [830, 690] },
+    saltreach: { name: 'The Saltreach', label: [520, 1185] },
+    crownfell: { name: 'The Crownfell', label: [520, 590] }
+  };
+
+  // income: gold per season. seat: the house's castle.
+  const SITES = [
+    { id: 'emberhold',  name: 'Emberhold',     region: 'heartvale', x: 455, y: 790, seat: true, income: 4 },
+    { id: 'goldfield',  name: 'Goldfield',     region: 'heartvale', x: 625, y: 800, income: 3 },
+    { id: 'bellford',   name: 'Bellford',      region: 'heartvale', x: 530, y: 930, income: 3 },
+    { id: 'kestrel',    name: 'Kestrel Keep',  region: 'heartvale', x: 345, y: 690, income: 2 },
+
+    { id: 'heronmere',  name: 'Heronmere',     region: 'fenmarch',  x: 175, y: 610, seat: true, income: 3 },
+    { id: 'sedge',      name: 'Sedge Hall',    region: 'fenmarch',  x: 235, y: 815, income: 2 },
+    { id: 'mirewatch',  name: 'Mirewatch',     region: 'fenmarch',  x: 175, y: 430, income: 2 },
+    { id: 'brackwater', name: 'Brackwater',    region: 'fenmarch',  x: 325, y: 515, income: 2 },
+
+    { id: 'thornhold',  name: 'Thornhold',     region: 'highmoors', x: 430, y: 255, seat: true, income: 3 },
+    { id: 'redmoor',    name: 'Redmoor Tower', region: 'highmoors', x: 290, y: 330, income: 2 },
+    { id: 'cairnwick',  name: 'Cairnwick',     region: 'highmoors', x: 565, y: 185, income: 2 },
+    { id: 'greystone',  name: 'Greystone',     region: 'highmoors', x: 470, y: 420, income: 2 },
+
+    { id: 'ironkey',    name: 'Ironkey',       region: 'gatelands', x: 735, y: 315, seat: true, income: 3 },
+    { id: 'pikeholt',   name: 'Pikeholt',      region: 'gatelands', x: 850, y: 430, income: 2 },
+    { id: 'highpass',   name: 'Highpass',      region: 'gatelands', x: 640, y: 440, income: 2 },
+
+    { id: 'owlspire',   name: 'Owlspire',      region: 'ashcliffs', x: 835, y: 610, seat: true, income: 3 },
+    { id: 'lanternfall',name: 'Lanternfall',   region: 'ashcliffs', x: 700, y: 610, income: 2 },
+    { id: 'cinderholt', name: 'Cinderholt',    region: 'ashcliffs', x: 790, y: 790, income: 2 },
+
+    { id: 'merrowport', name: 'Merrowport',    region: 'saltreach', x: 615, y: 1085, seat: true, income: 4 },
+    { id: 'gullhaven',  name: 'Gullhaven',     region: 'saltreach', x: 440, y: 1075, income: 3 },
+    { id: 'tidecrest',  name: 'Tidecrest',     region: 'saltreach', x: 770, y: 960, income: 2 },
+    { id: 'weirmouth',  name: 'Weirmouth',     region: 'saltreach', x: 300, y: 960, income: 2 },
+
+    { id: 'crownfell',  name: 'The Crownfell', region: 'crownfell', x: 525, y: 610, income: 0, wild: true }
+  ];
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function islandPolygon() {
+    const rnd = mulberry32(1187);
+    const ph = Array.from({ length: 6 }, () => rnd() * Math.PI * 2);
+    const pts = [];
+    const N = 140, cx = 505, cy = 650, rx = 462, ry = 600;
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      let r = 1
+        + 0.055 * Math.sin(3 * a + ph[0])
+        + 0.035 * Math.sin(5 * a + ph[1])
+        + 0.022 * Math.sin(8 * a + ph[2])
+        + 0.012 * Math.sin(13 * a + ph[3])
+        + 0.007 * Math.sin(23 * a + ph[4]);
+      // a sheltered bay on the south-west coast, by Weirmouth
+      const bay = Math.exp(-Math.pow((a - 2.35) / 0.12, 2));
+      r -= 0.09 * bay;
+      pts.push([cx + rx * r * Math.cos(a), cy + ry * r * Math.sin(a)]);
+    }
+    return pts;
+  }
+
+  function inside(pt, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (((yi > pt[1]) !== (yj > pt[1])) && (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) c = !c;
+    }
+    return c;
+  }
+
+  // Keep points p with a*x + b*y <= c. tags[k] labels the edge poly[k] -> poly[k+1].
+  function clipHalf(poly, tags, a, b, c, tagNew) {
+    const out = [], outTags = [];
+    const n = poly.length;
+    for (let k = 0; k < n; k++) {
+      const P = poly[k], Q = poly[(k + 1) % n], tag = tags[k];
+      const fP = a * P[0] + b * P[1] - c, fQ = a * Q[0] + b * Q[1] - c;
+      const inP = fP <= 0, inQ = fQ <= 0;
+      const cross = () => { const t = fP / (fP - fQ); return [P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]; };
+      if (inP && inQ) { out.push(P); outTags.push(tag); }
+      else if (inP && !inQ) { out.push(P); outTags.push(tag); out.push(cross()); outTags.push(tagNew); }
+      else if (!inP && inQ) { out.push(cross()); outTags.push(tag); }
+    }
+    return { poly: out, tags: outTags };
+  }
+
+  function build() {
+    const coast = islandPolygon();
+    const cells = {};
+    const adj = {};
+    SITES.forEach(s => { adj[s.id] = new Set(); });
+    SITES.forEach((s, i) => {
+      let poly = [[-50, -50], [W + 50, -50], [W + 50, H + 50], [-50, H + 50]];
+      let tags = [-1, -1, -1, -1];
+      SITES.forEach((o, j) => {
+        if (i === j) return;
+        const a = o.x - s.x, b = o.y - s.y;
+        const mx = (o.x + s.x) / 2, my = (o.y + s.y) / 2;
+        const r = clipHalf(poly, tags, a, b, a * mx + b * my, j);
+        poly = r.poly; tags = r.tags;
+      });
+      cells[s.id] = poly;
+      for (let k = 0; k < poly.length; k++) {
+        const j = tags[k];
+        if (j < 0) continue;
+        const P = poly[k], Q = poly[(k + 1) % poly.length];
+        const len = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+        // a shared border counts only if a real stretch of it lies on land
+        let onLand = 0;
+        for (let t = 0.1; t < 0.95; t += 0.2) {
+          if (inside([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])], coast)) onLand++;
+        }
+        if (len > 22 && onLand >= 2) { adj[s.id].add(SITES[j].id); adj[SITES[j].id].add(s.id); }
+      }
+    });
+    const adjacency = {};
+    Object.keys(adj).forEach(k => { adjacency[k] = [...adj[k]].sort(); });
+    return { coast, cells, adjacency };
+  }
+
+  const geo = build();
+
+  OB.MAP = {
+    W, H, HOUSES, REGIONS, SITES,
+    coast: geo.coast, cells: geo.cells, adjacency: geo.adjacency,
+    site(id) { return SITES.find(s => s.id === id); },
+    mulberry32
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/engine.js */
+/* Oathbound — story engine: state, saves, scenes, checks, and the chronicle of
+ * pages seen across every playthrough (the replay memory). */
+(function (OB) {
+  'use strict';
+
+  const SAVE_KEY = 'oathbound.save.v1';
+  const CHECKPOINT_KEY = 'oathbound.checkpoint.v1';
+  const META_KEY = 'oathbound.meta.v1';
+
+  OB.SCENES = {};
+  OB.S = function (id, def) { def.id = id; OB.SCENES[id] = def; };
+
+  OB.STAT_NAMES = { might: 'Might', guard: 'Guard', wits: 'Wits', horse: 'Horsemanship' };
+  OB.REL_NAMES = {
+    edric: 'Ser Edric Vane', isolde: 'Lady Isolde Corvane', aurel: 'Prince Aurel',
+    maud: 'Princess Maud', garrick: 'Lord Garrick Thorne', bram: 'Bram Thorne'
+  };
+
+  OB.newState = function () {
+    return {
+      v: 1,
+      scene: 'prologue',
+      name: 'Wren',
+      origin: null,
+      st: { might: 1, guard: 1, wits: 1, horse: 1 },
+      renown: 0,
+      honor: 0,
+      gold: 10,
+      rel: { edric: 0, isolde: 0, aurel: 0, maud: 0, garrick: 0, bram: 0 },
+      flags: {},
+      log: [],
+      patron: null,
+      vow: null,
+      last: null,     // outcome of the last duel / joust / check
+      camp: null,
+      started: Date.now()
+    };
+  };
+
+  OB.state = OB.newState();
+
+  function readJSON(key) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function writeJSON(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* storage unavailable: play on */ }
+  }
+  function removeKey(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
+
+  OB.meta = Object.assign({ seen: {}, picks: {}, endings: {}, runs: 0 }, readJSON(META_KEY) || {});
+  OB.saveMeta = () => writeJSON(META_KEY, OB.meta);
+  OB.save = () => writeJSON(SAVE_KEY, OB.state);
+  OB.hasSave = () => !!readJSON(SAVE_KEY);
+  OB.load = () => { const s = readJSON(SAVE_KEY); if (s) OB.state = Object.assign(OB.newState(), s); return !!s; };
+  OB.checkpoint = () => writeJSON(CHECKPOINT_KEY, OB.state);
+  OB.hasCheckpoint = () => !!readJSON(CHECKPOINT_KEY);
+  OB.loadCheckpoint = () => { const s = readJSON(CHECKPOINT_KEY); if (s) OB.state = Object.assign(OB.newState(), s); return !!s; };
+  OB.wipeSave = () => { removeKey(SAVE_KEY); removeKey(CHECKPOINT_KEY); };
+
+  // ---- small helpers used by story content ----
+  OB.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  OB.rand = () => Math.random();
+  OB.pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  OB.stat = k => OB.state.st[k] || 0;
+  OB.add = function (k, n) {
+    const s = OB.state;
+    if (k in s.st) s.st[k] = OB.clamp(s.st[k] + n, 0, 8);
+    else if (k === 'gold') s.gold = Math.max(0, s.gold + n);
+    else if (k === 'renown') s.renown = Math.max(0, s.renown + n);
+    else if (k === 'honor') s.honor = OB.clamp(s.honor + n, -10, 10);
+    else if (k in s.rel) s.rel[k] = OB.clamp(s.rel[k] + n, -5, 5);
+    OB.toast(k, n);
+  };
+  OB.flag = (k, v = true) => { OB.state.flags[k] = v; };
+  OB.has = k => !!OB.state.flags[k];
+  OB.chron = line => { OB.state.log.push(line); };
+
+  // Patron helpers
+  OB.patronName = () => ({ halloran: 'Princess Maud', thorne: 'Lord Garrick', corvane: 'Lady Isolde' })[OB.state.patron] || 'your liege';
+  OB.patronRel = () => ({ halloran: 'maud', thorne: 'garrick', corvane: 'isolde' })[OB.state.patron];
+
+  // Chance for a stat check: dc is the stat value that gives an even chance.
+  OB.chance = function (check) {
+    const v = check.stat === 'renown' ? Math.floor(OB.state.renown / 2) : OB.stat(check.stat);
+    return OB.clamp(0.5 + 0.15 * (v - check.dc), 0.08, 0.95);
+  };
+
+  // Toasts are drawn by the UI; the engine only queues them.
+  OB.pendingToasts = [];
+  OB.toast = function (k, n) {
+    if (!n) return;
+    const label = OB.STAT_NAMES[k] || OB.REL_NAMES[k] ||
+      ({ gold: 'Silver', renown: 'Renown', honor: 'Honor', troops: 'Troops' })[k] || k;
+    OB.pendingToasts.push({ label, n, rel: k in OB.REL_NAMES });
+  };
+
+  OB.text = function (v) { return typeof v === 'function' ? v(OB.state) : (v || ''); };
+
+  OB.visibleChoices = function (scene) {
+    const list = OB.text(scene.choices) || [];
+    return list.map((c, i) => Object.assign({ idx: i }, c))
+      .filter(c => !c.show || c.show(OB.state));
+  };
+
+  OB.choiceKey = (scene, c) => scene.id + ':' + (c.k || c.idx);
+
+  // Resolve a choice; returns the next scene id.
+  OB.choose = function (scene, c) {
+    const s = OB.state;
+    const key = OB.choiceKey(scene, c);
+    OB.meta.picks[key] = OB.meta.picks[key] || (s.run || 1);
+    if (c.cost) { s.gold -= c.cost; OB.toast('gold', -c.cost); }
+    if (c.log) OB.chron(OB.text(c.log));
+    if (c.fx) c.fx(s);
+    let next = c.go;
+    if (c.check) {
+      const ok = Math.random() < OB.chance(c.check);
+      s.last = { kind: 'check', ok, stat: c.check.stat };
+      if (ok && c.pass) c.pass(s);
+      if (!ok && c.fail) c.fail(s);
+      next = ok ? (c.onPass || c.go) : (c.onFail || c.go);
+    }
+    return typeof next === 'function' ? next(s) : next;
+  };
+
+  OB.enter = function (id) {
+    const scene = OB.SCENES[id];
+    if (!scene) throw new Error('No scene: ' + id);
+    OB.state.scene = id;
+    if (!OB.meta.seen[id]) OB.meta.seen[id] = true;
+    if (scene.onEnter) scene.onEnter(OB.state);
+    if (scene.checkpoint) OB.checkpoint();
+    if (scene.ending) {
+      OB.meta.endings[scene.ending] = true;
+    }
+    OB.save();
+    OB.saveMeta();
+    return scene;
+  };
+
+  // Pages that count toward the chronicle total (story pages, not menus)
+  OB.storyPages = () => Object.values(OB.SCENES).filter(s => !s.noCount);
+  OB.seenCount = () => OB.storyPages().filter(s => OB.meta.seen[s.id]).length;
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/glyphs.js */
+/* Oathbound — ink miniatures drawn in the margin of each page. */
+(function (OB) {
+  'use strict';
+  const G = {
+    wyrm: '<path d="M8 50c8-2 10-14 18-14s8 10 16 8 6-16 12-22"/><path d="M54 22l4-8-9 3z" class="fill"/><circle cx="53" cy="17" r="1" class="dot"/><path d="M20 37l-2-5M30 38l-1-5M42 41l0-5"/>',
+    quill: '<path d="M50 8C32 14 19 30 14 56"/><path d="M50 8c-3 16-15 30-31 36"/><path d="M22 32c6 0 12-3 16-8M18 44c6 0 12-2 17-6"/><path d="M14 56l-2 4" class="rub"/>',
+    shield: '<path d="M32 8l20 6c0 20-7 33-20 42C19 47 12 34 12 14z"/><path d="M32 8v48M12 22h40" class="rub"/>',
+    sword: '<path d="M32 6l4 6v30h-8V12z"/><path d="M19 42h26" class="rub"/><path d="M32 42v10"/><circle cx="32" cy="55" r="3" class="fill"/>',
+    fire: '<path d="M32 52c-13-3-14-17-5-27 0 7 6 9 6 3 0-8 6-13 6-17 11 12 11 36-7 41z"/><path d="M32 52c-4-2-5-8-1-12 1 4 4 4 4 0 4 4 3 10-3 12z" class="rub"/><path d="M16 58l32-6M16 52l32 6"/>',
+    flame: '<path d="M32 56c-14-3-15-19-5-30 0 8 6 10 6 4 0-9 6-14 6-19 12 13 12 40-7 45z" class="rub"/><path d="M32 56c-4-2-5-9-1-13 1 4 4 4 4 0 4 4 3 11-3 13z"/>',
+    road: '<path d="M14 58L28 12M50 58L36 12"/><path d="M32 52v-6M32 38v-5M32 26v-3M32 18v-2" class="rub"/><circle cx="48" cy="12" r="5"/>',
+    heron: '<path d="M30 58l2-17M36 58l-2-17"/><path d="M21 34c4-8 18-8 25-2-6 8-18 10-25 2z"/><path d="M43 30c4-10-4-14-2-20"/><path d="M41 10l12 3" class="rub"/>',
+    bell: '<path d="M20 44c0-22 6-30 12-30s12 8 12 30z"/><path d="M16 44h32"/><circle cx="32" cy="51" r="3" class="fill"/><path d="M32 14V8M26 30h12" class="rub"/>',
+    bramble: '<path d="M12 56c13-10 18-24 34-42"/><path d="M20 49l-5-2M26 42l1-6M32 35l-6-1M38 26l1-6"/><circle cx="47" cy="14" r="6" class="rub"/><circle cx="47" cy="14" r="2" class="dot"/>',
+    lance: '<path d="M10 54L50 14"/><path d="M50 14l6-6-2 8z" class="fill"/><path d="M16 40c4 4 6 6 8 8" class="rub"/><path d="M12 46l6 6"/>',
+    crown: '<path d="M12 46l4-26 10 12 6-16 6 16 10-12 4 26z"/><path d="M12 52h40" class="rub"/><circle cx="32" cy="38" r="2.5" class="rub-fill"/>',
+    cup: '<path d="M20 12h24c0 16-6 22-12 22s-12-6-12-22z"/><path d="M32 34v14M22 52h20"/><path d="M22 18h20" class="rub"/>',
+    tower: '<path d="M20 56V22h24v34z"/><path d="M18 22v-8h6v4h5v-4h6v4h5v-4h6v8"/><path d="M28 56V47c0-6 8-6 8 0v9" class="rub"/><path d="M31 30v6"/>',
+    map: '<path d="M10 14l14-4 16 4 14-4v40l-14 4-16-4-14 4z"/><path d="M24 10v40M40 14v40"/><path d="M15 30c4-6 10-4 14 0s10 6 14 0" class="rub"/>',
+    owl: '<path d="M18 16l6 6M46 16l-6 6"/><path d="M18 16c0 24 4 38 14 40 10-2 14-16 14-40-8 4-20 4-28 0z"/><circle cx="26" cy="27" r="4" class="rub"/><circle cx="38" cy="27" r="4" class="rub"/><path d="M32 32l-2 4h4z" class="fill"/>',
+    sigil: '<circle cx="32" cy="32" r="16"/><path d="M32 16v32M16 32h32" class="rub"/>'
+  };
+
+  OB.glyph = function (key, cls = '') {
+    const body = G[key] || G.sigil;
+    return `<svg class="glyph ${cls}" viewBox="0 0 64 64" aria-hidden="true"><g class="ink">${body}</g></svg>`;
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/duel.js */
+/* Oathbound — the duel.
+ * Strike beats Feint, Guard beats Strike, Feint beats Guard.
+ * Striking costs stamina; guarding restores it. The foe shows a tell before
+ * every exchange, and your Wits decide how often the tell is true. */
+(function (OB) {
+  'use strict';
+
+  const MOVES = {
+    strike: { name: 'Strike', beats: 'feint', note: 'Beats a feint. Costs 1 stamina.' },
+    guard:  { name: 'Guard',  beats: 'strike', note: 'Beats a strike. Restores stamina.' },
+    feint:  { name: 'Feint',  beats: 'guard',  note: 'Beats a guard. Drains their stamina.' }
+  };
+  const COUNTER = { strike: 'guard', guard: 'feint', feint: 'strike' };
+
+  const TELLS = {
+    strike: ['draws the blade back past the shoulder', 'shifts weight onto the front foot', 'grips the hilt two-handed, knuckles white', 'drops a shoulder and leans in'],
+    guard:  ['sets both feet and brings the shield up', 'settles back on the heels, watching', 'tucks the chin behind the shield rim', 'breathes slow and goes very still'],
+    feint:  ['lets the eyes flick toward your left side', 'keeps the blade dancing, too light, too quick', 'rolls the wrist, the point drawing circles', 'takes a half-step that goes nowhere']
+  };
+
+  OB.FOES = {
+    edric:   { name: 'Ser Edric Vane', he: 'Edric', him: 'Edric', hp: 11, might: 2, style: { strike: .34, guard: .33, feint: .33 }, adapt: .15 },
+    brigand: { name: 'The Brigand Captain', he: 'The captain', him: 'the captain', hp: 10, might: 2, style: { strike: .5, guard: .2, feint: .3 }, adapt: .1 },
+    bram:    { name: 'Bram Thorne', he: 'Bram', him: 'Bram', hp: 13, might: 3, style: { strike: .42, guard: .28, feint: .30 }, adapt: .3 },
+    captain: { name: 'Captain of the Ember Guard', he: 'The captain', him: 'the captain', hp: 13, might: 3, style: { strike: .33, guard: .42, feint: .25 }, adapt: .3 },
+    captain_hard: { name: 'Captain of the Ember Guard', he: 'The captain', him: 'the captain', hp: 15, might: 4, style: { strike: .33, guard: .42, feint: .25 }, adapt: .35 },
+    bram2:   { name: 'Ser Bram Thorne', he: 'Bram', him: 'Bram', hp: 15, might: 4, style: { strike: .40, guard: .30, feint: .30 }, adapt: .4 },
+    champion:{ name: 'Enemy Champion', he: 'The champion', him: 'the champion', hp: 13, might: 3, style: { strike: .36, guard: .34, feint: .30 }, adapt: .3 },
+    assassin:{ name: 'The Owl in the Dark', he: 'The assassin', him: 'the assassin', hp: 9, might: 4, style: { strike: .30, guard: .15, feint: .55 }, adapt: .25 }
+  };
+
+  function weightedPick(w) {
+    const total = w.strike + w.guard + w.feint;
+    let r = Math.random() * total;
+    for (const k of ['strike', 'guard', 'feint']) { r -= w[k]; if (r <= 0) return k; }
+    return 'feint';
+  }
+
+  OB.Duel = {
+    MOVES,
+    // Build a new duel. opts.foe may be a foe id or an object.
+    create(foeId, opts = {}) {
+      const s = OB.state;
+      const base = typeof foeId === 'object' ? foeId : OB.FOES[foeId];
+      const foe = Object.assign({}, base, opts.foeOverride || {});
+      const youHp = 8 + 2 * OB.stat('guard') + (opts.hpBonus || 0);
+      const d = {
+        foe,
+        you: { hp: youHp, max: youHp, sta: 3 },
+        them: { hp: foe.hp, max: foe.hp, sta: 3 },
+        history: [],
+        log: [],
+        round: 1,
+        over: false,
+        won: null,
+        tutorial: !!opts.tutorial
+      };
+      OB.Duel.prepare(d);
+      return d;
+    },
+
+    // Foe decides its move for the coming exchange and shows a tell.
+    prepare(d) {
+      const foe = d.foe;
+      let move;
+      const recent = d.history.slice(-3);
+      if (recent.length >= 2 && Math.random() < foe.adapt) {
+        const counts = { strike: 0, guard: 0, feint: 0 };
+        recent.forEach(m => counts[m]++);
+        const fav = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+        move = COUNTER[fav];
+      } else {
+        const w = Object.assign({}, foe.style);
+        if (d.you.sta === 0) { w.feint *= 1.6; w.strike *= 0.7; } // you can't strike: guard is the only answer to a feint
+        if (d.them.sta <= 1) { w.guard *= 1.5; }
+        move = weightedPick(w);
+      }
+      if (move === 'strike' && d.them.sta === 0) move = Math.random() < .5 ? 'guard' : 'feint';
+      d.foeMove = move;
+      const acc = OB.Duel.accuracy();
+      const truthful = Math.random() < acc;
+      const shown = truthful ? move : OB.pick(['strike', 'guard', 'feint'].filter(m => m !== move));
+      d.tell = `${foe.he} ${OB.pick(TELLS[shown])}.`;
+      d.tellMove = shown;
+    },
+
+    accuracy() { return OB.clamp(0.5 + 0.09 * OB.stat('wits'), 0.5, 0.92); },
+    readLabel() {
+      const a = OB.Duel.accuracy();
+      return a >= 0.8 ? 'You read it clearly.' : a >= 0.65 ? 'You think you can read it.' : 'You can\'t be sure what it means.';
+    },
+
+    dmg(might) { return 2 + Math.ceil(might / 2); },
+
+    // Resolve one exchange.
+    exchange(d, mine) {
+      if (d.over) return;
+      if (mine === 'strike' && d.you.sta === 0) return;
+      const theirs = d.foeMove;
+      const youMight = OB.stat('might');
+      const myStrike = OB.Duel.dmg(youMight), theirStrike = OB.Duel.dmg(d.foe.might);
+      const myFeint = 1 + Math.floor(youMight / 3), theirFeint = 1 + Math.floor(d.foe.might / 3);
+      const you = d.you, them = d.them, he = d.foe.he;
+      let line;
+
+      if (mine === 'strike') you.sta--;
+      if (theirs === 'strike') them.sta--;
+
+      if (mine === theirs) {
+        if (mine === 'strike') {
+          const a = Math.max(1, myStrike - 1), b = Math.max(1, theirStrike - 1);
+          them.hp -= a; you.hp -= b;
+          line = `Steel meets steel. You both land a blow (you deal ${a}, take ${b}).`;
+        } else if (mine === 'guard') {
+          you.sta = Math.min(3, you.sta + 1); them.sta = Math.min(3, them.sta + 1);
+          line = 'You circle each other behind your shields, catching your breath.';
+        } else {
+          line = 'Two feints, two flinches. Nobody commits.';
+        }
+      } else if (MOVES[mine].beats === theirs) {
+        if (mine === 'strike') { them.hp -= myStrike + 1; line = `${he} feints, and you cut straight through it for ${myStrike + 1}.`; }
+        if (mine === 'guard') { them.hp -= 1; you.sta = Math.min(3, you.sta + 1); line = `You catch the blow on your shield and slam the rim back into ${d.foe.him} for 1.`; }
+        if (mine === 'feint') { them.hp -= myFeint; them.sta = Math.max(0, them.sta - 1); line = `${he} turtles up, and your feint slips round the shield for ${myFeint} and knocks the wind out of ${d.foe.him}.`; }
+      } else {
+        if (theirs === 'strike') { you.hp -= theirStrike + 1; line = `You feint, and ${d.foe.him} cuts straight through it. You take ${theirStrike + 1}.`; }
+        if (theirs === 'guard') { you.hp -= 1; them.sta = Math.min(3, them.sta + 1); line = `${he} takes your blow on the shield and punches back with the rim. You take 1.`; }
+        if (theirs === 'feint') { you.hp -= theirFeint; you.sta = Math.max(0, you.sta - 1); line = `You brace for a blow that never comes. The feint slips round your shield for ${theirFeint}, and you lose your wind.`; }
+      }
+
+      d.history.push(mine);
+      d.log.unshift({ r: d.round, mine, theirs, line });
+      d.round++;
+      if (them.hp <= 0 || you.hp <= 0) {
+        d.over = true;
+        // both fall in the same exchange: whoever is left standing taller wins
+        d.won = you.hp > 0 ? true : them.hp > 0 ? false : you.hp >= them.hp;
+        them.hp = Math.max(0, them.hp); you.hp = Math.max(0, you.hp);
+      } else {
+        OB.Duel.prepare(d);
+      }
+    }
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/joust.js */
+/* Oathbound — the joust. Three passes. Before each, choose where to aim:
+ * the shield (wide target, 1 point) or the helm (narrow target, 2 points,
+ * and a perfect helm strike unhorses). Then lower the lance as the marker
+ * crosses the gilded mark. Horsemanship widens the mark. */
+(function (OB) {
+  'use strict';
+
+  OB.JOUSTERS = {
+    rennick: { name: 'Rennick Dunmore', he: 'Rennick', hit: 0.58, helm: 0.3 },
+    knight:  { name: 'A Knight of the Lists', he: 'The knight', hit: 0.66, helm: 0.35 }
+  };
+
+  OB.Joust = {
+    create(foeId) {
+      return { foe: OB.JOUSTERS[foeId], pass: 1, you: 0, them: 0, passes: [], over: false, won: null, unhorsed: null };
+    },
+
+    zone(aim) {
+      const h = OB.stat('horse');
+      const width = aim === 'helm' ? 0.06 + 0.017 * h : 0.12 + 0.03 * h;
+      const center = 0.74;
+      return { from: center - width / 2, to: center + width / 2, center, width };
+    },
+
+    // pos: where the marker stood (0..1) when the lance came down, or null for no strike.
+    resolve(j, aim, pos) {
+      const z = OB.Joust.zone(aim);
+      let you = 0, quality = 'miss';
+      if (pos !== null && pos >= z.from && pos <= z.to) {
+        const perfect = Math.abs(pos - z.center) <= z.width * 0.22;
+        quality = perfect ? 'perfect' : 'hit';
+        you = aim === 'helm' ? 2 : 1;
+      }
+      const foe = j.foe;
+      let them = 0, theirAim = Math.random() < foe.helm ? 'helm' : 'shield';
+      if (Math.random() < foe.hit - (quality !== 'miss' ? 0.12 : 0)) them = theirAim === 'helm' ? 2 : 1;
+
+      let unhorsed = null;
+      if (aim === 'helm' && quality === 'perfect') unhorsed = 'them';
+      else if (theirAim === 'helm' && them === 2 && quality === 'miss' && Math.random() < 0.45 - 0.05 * OB.stat('guard')) unhorsed = 'you';
+
+      j.you += you; j.them += them;
+      j.passes.push({ aim, quality, you, them, theirAim, unhorsed });
+      j.pass++;
+      if (unhorsed || j.pass > 3) {
+        j.over = true;
+        if (unhorsed) j.won = unhorsed === 'them';
+        else if (j.you !== j.them) j.won = j.you > j.them;
+        else j.won = j.passes.some(p => p.quality === 'perfect'); // judges favor the cleaner lance
+        j.unhorsed = unhorsed;
+      }
+      return j.passes[j.passes.length - 1];
+    },
+
+    describe(p, foe) {
+      const mine = {
+        perfect: p.aim === 'helm' ? 'Your lance takes him square in the helm.' : 'Your lance bursts on the center of his shield.',
+        hit: p.aim === 'helm' ? 'Your point glances off his helm. It still counts.' : 'Your lance catches his shield and shatters.',
+        miss: 'Your lance skids past him into empty air.'
+      }[p.quality];
+      const theirs = p.them === 0 ? `${foe.he}'s lance goes wide.` :
+        p.theirAim === 'helm' ? `${foe.he}'s lance rings off your helm and fills your skull with bells.` : `${foe.he}'s lance cracks against your shield.`;
+      let end = '';
+      if (p.unhorsed === 'them') end = ` ${foe.he} goes over his horse's tail!`;
+      if (p.unhorsed === 'you') end = ' The sky and the ground change places. You are unhorsed.';
+      return `${mine} ${theirs}${end}`;
+    }
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/campaign.js */
+/* Oathbound — the war for Hallowmere (campaign rules).
+ * Each season you get a handful of orders: raise levies, fortify, march, and
+ * attack. Then every rival house takes its turn, silver comes in, and a story
+ * card is drawn. The world moves whether or not you do. */
+(function (OB) {
+  'use strict';
+  const M = OB.MAP;
+
+  const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+  const TACTICS = {
+    charge: { name: 'Charge', beats: 'flank', note: 'Breaks a flanking move.' },
+    hold:   { name: 'Hold the line', beats: 'charge', note: 'Breaks a charge.' },
+    flank:  { name: 'Flank', beats: 'hold', note: 'Turns a held line.' }
+  };
+
+  const PATHS = {
+    halloran: { holding: 'kestrel', target: 'redmoor', blocs: [['halloran', 'merrow', 'player'], ['thorne', 'dunmore'], ['corvane', 'ostry']] },
+    thorne:   { holding: 'greystone', target: 'kestrel', blocs: [['thorne', 'dunmore', 'player'], ['halloran', 'merrow'], ['corvane', 'ostry']] },
+    corvane:  { holding: 'brackwater', target: 'kestrel', lands: 4, blocs: [['corvane', 'ostry', 'player'], ['halloran', 'merrow'], ['thorne', 'dunmore']] }
+  };
+
+  const RECRUIT_COST = 5, RECRUIT_N = 3, FORT_COST = 8, MAX_FORT = 2, MAX_SEASON = 8, AI_CAP = 14, LANDS_TO_WIN = 3;
+
+  OB.Camp = {
+    TACTICS, SEASONS, LANDS_TO_WIN, RECRUIT_COST, RECRUIT_N, FORT_COST, MAX_FORT, MAX_SEASON,
+
+    init(s) {
+      const path = PATHS[s.patron];
+      const c = {
+        season: 1, owner: {}, troops: {}, fort: {}, treasury: {},
+        holding: path.holding, target: path.target, blocs: path.blocs, landsToWin: path.lands || LANDS_TO_WIN,
+        knight: path.holding, knightWounded: 0, ridden: false,
+        orders: 0, dispatches: [], eventsSeen: [], pendingEvent: null,
+        won: 0, lost: 0, taken: [], phase: 'orders'
+      };
+      M.SITES.forEach(t => {
+        c.owner[t.id] = t.wild ? 'wild' : M.HOUSES[houseOfRegion(t.region)] ? houseOfRegion(t.region) : 'wild';
+        c.troops[t.id] = t.wild ? 14 : t.seat ? 7 : 4;
+        c.fort[t.id] = t.seat ? 2 : 0;
+      });
+      Object.keys(M.HOUSES).forEach(h => { c.treasury[h] = 6; });
+      c.owner[c.holding] = 'player';
+      c.troops[c.holding] = 7;
+      c.fort[c.holding] = 1;
+      // the charge is defended: a strong garrison, larger where it borders your holding directly
+      const nearHome = M.adjacency[c.holding].includes(c.target);
+      c.troops[c.target] = nearHome ? 9 : 7;
+      c.fort[c.target] = 1;
+      s.gold += 10;
+      s.camp = c;
+      c.orders = OB.Camp.ordersPerSeason(s);
+      return c;
+    },
+
+    ordersPerSeason(s) { return 3 + (s.renown >= 10 ? 1 : 0); },
+    seasonLabel(c) { return `${SEASONS[(c.season - 1) % 4]}, Year ${301 + Math.floor((c.season - 1) / 4)}`; },
+    isWinter(c) { return (c.season - 1) % 4 === 3; },
+
+    allied(c, a, b) {
+      if (a === b) return true;
+      return c.blocs.some(bl => bl.includes(a) && bl.includes(b));
+    },
+    hostile(c, a, b) { return a !== 'wild' && b !== 'wild' && !OB.Camp.allied(c, a, b); },
+    adj: id => M.adjacency[id],
+    owned(c, house) { return Object.keys(c.owner).filter(id => c.owner[id] === house); },
+
+    income(c, house) {
+      return OB.Camp.owned(c, house).reduce((sum, id) => sum + M.site(id).income, 0) + (house === 'player' ? 4 : 1);
+    },
+
+    // ---- player orders ----
+    canRecruit(s, id) { const c = s.camp; return c.owner[id] === 'player' && c.orders > 0 && s.gold >= RECRUIT_COST; },
+    recruit(s, id) {
+      const c = s.camp; if (!OB.Camp.canRecruit(s, id)) return false;
+      s.gold -= RECRUIT_COST; c.troops[id] += RECRUIT_N; c.orders--; return true;
+    },
+    canFortify(s, id) { const c = s.camp; return c.owner[id] === 'player' && c.orders > 0 && s.gold >= FORT_COST && c.fort[id] < MAX_FORT; },
+    fortify(s, id) {
+      const c = s.camp; if (!OB.Camp.canFortify(s, id)) return false;
+      s.gold -= FORT_COST; c.fort[id]++; c.orders--; return true;
+    },
+    canRide(s, id) { const c = s.camp; return c.owner[id] === 'player' && !c.ridden && c.knight !== id; },
+    ride(s, id) { const c = s.camp; if (!OB.Camp.canRide(s, id)) return false; c.knight = id; c.ridden = true; return true; },
+    canMove(s, from, to) {
+      const c = s.camp;
+      return c.owner[from] === 'player' && c.owner[to] === 'player' && OB.Camp.adj(from).includes(to) && c.troops[from] > 1 && c.orders > 0;
+    },
+    move(s, from, to, n) {
+      const c = s.camp; if (!OB.Camp.canMove(s, from, to)) return false;
+      n = OB.clamp(n, 1, c.troops[from] - 1);
+      c.troops[from] -= n; c.troops[to] += n; c.orders--;
+      return true;
+    },
+    canAttack(s, from, to) {
+      const c = s.camp;
+      return c.owner[from] === 'player' && OB.Camp.adj(from).includes(to) && c.troops[from] > 1 && c.orders > 0 &&
+        c.owner[to] !== 'player' && c.owner[to] !== 'wild' && OB.Camp.hostile(c, 'player', c.owner[to]);
+    },
+    attackBlockedReason(s, from, to) {
+      const c = s.camp, o = c.owner[to];
+      if (o === 'wild') return 'The Crownfell is closed. Something sleeps beneath it, and no army will march up that mountain yet.';
+      if (o !== 'player' && OB.Camp.allied(c, 'player', o)) return `${M.HOUSES[o].name} is your ally.`;
+      if (c.troops[from] <= 1) return 'You need at least one soldier left behind to hold the ground.';
+      if (c.orders <= 0) return 'No orders left this season.';
+      return null;
+    },
+
+    // ---- battle ----
+    power(n, tacticWin, fort, extras = 0) {
+      return n * (1 + (tacticWin ? 0.3 : 0)) * (1 + 0.25 * fort) + extras;
+    },
+    aiTactic(defending) {
+      const r = Math.random();
+      if (defending) return r < 0.45 ? 'hold' : r < 0.75 ? 'charge' : 'flank';
+      return r < 0.45 ? 'charge' : r < 0.75 ? 'flank' : 'hold';
+    },
+
+    // Resolve a battle. opts: { atkTactic, defTactic, atkKnight, defKnight, duel: 'won'|'lost'|null }
+    battle(c, from, to, opts) {
+      const atkHouse = c.owner[from], defHouse = c.owner[to];
+      let a = c.troops[from] - 1, d = c.troops[to];
+      const a0 = a, d0 = d;
+      const fort = c.fort[to];
+      const atkWin = TACTICS[opts.atkTactic].beats === opts.defTactic;
+      const defWin = TACTICS[opts.defTactic].beats === opts.atkTactic;
+      let atkMod = 1, defMod = 1;
+      if (OB.Camp.isWinter(c)) atkMod *= 0.85;
+      if (opts.duel === 'won') { d = Math.max(0, d - Math.ceil(d * 0.25)); atkMod *= 1.1; }
+      if (opts.duel === 'lost') atkMod *= 0.85;
+      const rounds = [];
+      for (let r = 0; r < 6 && a > 0 && d > 0; r++) {
+        const pa = OB.Camp.power(a, atkWin, 0, opts.atkKnight ? 3 : 0) * atkMod;
+        const pd = OB.Camp.power(d, defWin, fort, (M.site(to).seat ? 2 : 0) + (opts.defKnight ? 3 : 0)) * defMod;
+        const lossD = Math.min(d, Math.max(1, Math.round(pa * 0.26 * (0.7 + Math.random() * 0.6))));
+        const lossA = Math.min(a, Math.max(1, Math.round(pd * 0.26 * (0.7 + Math.random() * 0.6))));
+        d -= lossD; a -= lossA;
+        rounds.push({ a, d, lossA, lossD });
+        if (a <= Math.ceil(a0 * 0.3) && d > 0) break; // the attack breaks
+      }
+      const taken = d <= 0 && a > 0;
+      c.troops[from] = 1 + (taken ? 0 : Math.max(0, a));
+      if (taken) {
+        c.owner[to] = atkHouse;
+        c.troops[to] = a;
+        c.fort[to] = Math.max(0, c.fort[to] - 1);
+        if (c.knight === to && defHouse === 'player') c.knight = null;
+      } else {
+        c.troops[to] = Math.max(1, d);
+      }
+      return { from, to, atkHouse, defHouse, a0, d0, aLeft: Math.max(0, a), dLeft: Math.max(0, d), taken, rounds, atkWin, defWin, opts };
+    },
+
+    // ---- the rival houses take their turn ----
+    aiTurn(s) {
+      const c = s.camp;
+      const notes = [];
+      const houses = Object.keys(M.HOUSES).filter(h => h !== 'player' && h !== 'wild');
+      houses.sort(() => Math.random() - 0.5);
+      houses.forEach(h => {
+        const mine = OB.Camp.owned(c, h);
+        if (!mine.length) return;
+        c.treasury[h] += OB.Camp.income(c, h) - 1;
+        // levies go where the threat is
+        const threat = id => OB.Camp.adj(id).filter(n => OB.Camp.hostile(c, h, c.owner[n]))
+          .reduce((t, n) => t + c.troops[n], 0) - c.troops[id];
+        let recruits = 0;
+        const limit = 1 + (c.treasury[h] >= 16 ? 1 : 0);
+        while (c.treasury[h] >= RECRUIT_COST && recruits < limit) {
+          const border = mine.filter(id => OB.Camp.adj(id).some(n => OB.Camp.hostile(c, h, c.owner[n])));
+          const pool = border.length ? border : mine;
+          pool.sort((x, y) => threat(y) - threat(x));
+          const where = pool.find(id => c.troops[id] < AI_CAP);
+          if (!where) break;
+          c.treasury[h] -= RECRUIT_COST; c.troops[where] += RECRUIT_N; recruits++;
+        }
+        // attacks: only clear advantages, and the player's lands only when the odds are very good
+        let attacks = 0;
+        mine.slice().sort(() => Math.random() - 0.5).forEach(id => {
+          if (attacks >= 1 || c.owner[id] !== h || c.troops[id] < 5) return;
+          const options = OB.Camp.adj(id).filter(n => OB.Camp.hostile(c, h, c.owner[n]))
+            .map(n => {
+              const def = c.troops[n] * (1 + 0.25 * c.fort[n]) + (M.site(n).seat ? 2 : 0) + (c.knight === n && c.owner[n] === 'player' ? 3 : 0);
+              return { n, ratio: (c.troops[id] - 1) / def };
+            })
+            .filter(o => o.ratio > (c.owner[o.n] === 'player' ? 1.7 : 1.35))
+            .sort((x, y) => y.ratio - x.ratio);
+          if (!options.length || Math.random() < 0.35) return;
+          const n = options[0].n;
+          const defHouse = c.owner[n];
+          const r = OB.Camp.battle(c, id, n, {
+            atkTactic: OB.Camp.aiTactic(false), defTactic: OB.Camp.aiTactic(true),
+            atkKnight: false, defKnight: defHouse === 'player' && c.knight === n
+          });
+          attacks++;
+          const involved = defHouse === 'player' || OB.Camp.allied(c, 'player', defHouse) || OB.Camp.allied(c, 'player', h);
+          notes.push({
+            mine: defHouse === 'player',
+            near: involved,
+            text: `${M.HOUSES[h].short} attacked ${M.site(n).name} (${M.HOUSES[defHouse].short}) with ${r.a0}. ` +
+              (r.taken ? `${M.site(n).name} fell.` : `The attack was thrown back.`)
+          });
+          if (defHouse === 'player') { r.taken ? c.lost++ : c.won++; }
+        });
+      });
+      return notes;
+    },
+
+    endSeason(s) {
+      const c = s.camp;
+      const notes = OB.Camp.aiTurn(s);
+      const inc = OB.Camp.income(c, 'player');
+      s.gold += inc;
+      c.season++;
+      c.orders = OB.Camp.ordersPerSeason(s);
+      c.ridden = false;
+      if (c.knightWounded > 0) c.knightWounded--;
+      if (!c.knight || c.owner[c.knight] !== 'player') {
+        const home = OB.Camp.owned(c, 'player')[0];
+        c.knight = home || null;
+      }
+      c.dispatches = notes;
+      if (c.owner[c.target] === 'player' && OB.Camp.owned(c, 'player').length >= (c.landsToWin || LANDS_TO_WIN)) c.result = 'victory';
+      return { notes, income: inc };
+    },
+
+    outcome(s) {
+      const c = s.camp;
+      if (!OB.Camp.owned(c, 'player').length) return 'fallen';
+      if (c.result === 'victory') return 'victory';
+      if (c.season > MAX_SEASON) return 'stalemate';
+      return null;
+    }
+  };
+
+  function houseOfRegion(region) {
+    return Object.keys(M.HOUSES).find(h => M.HOUSES[h].region === region);
+  }
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/story-act1.js */
+/* Oathbound — Act I: The Squire.
+ * From a nobody in Brackwater to a knight sworn to one of three houses.
+ * Every choice that matters writes a line in the chronicle (log) and sets
+ * flags that later acts read. */
+(function (OB) {
+  'use strict';
+  const S = OB.S, add = OB.add, flag = OB.flag, has = OB.has;
+
+  const ORIGIN_LINE = {
+    forge: 'You smell of coal smoke. You always will.',
+    abbey: 'The grey sisters taught you letters and patience. You have more of the first.',
+    bastard: 'You have the Thorne red in your hair. Nobody in Brackwater says so to your face.'
+  };
+
+  // ------------------------------------------------------------ Prologue
+  S('prologue', {
+    chapter: 'Prologue',
+    art: 'wyrm',
+    text: s => `Three hundred years ago the Hollow Wyrm was chained beneath the Crownfell, and six great houses divided the isle of Hallowmere between them. They called the division peace.
+
+The peace is ending. Nobody in the fen village of Brackwater knows it yet.
+
+You are seventeen. You own a pair of boots, a knife, and a name no one important has ever spoken aloud. By the end of this chronicle, every house on the island will know it.`,
+    choices: [{ t: 'Open the chronicle', go: 'origin' }]
+  });
+
+  S('origin', {
+    chapter: 'Prologue',
+    art: 'quill',
+    text: `Every chronicle begins with a question the scribe must answer honestly.
+
+Who were you, before the road found you?`,
+    choices: [
+      { t: 'A smith\'s child, raised beside the Brackwater forge.', hint: 'Might +2 · Guard +1',
+        fx: s => { s.origin = 'forge'; add('might', 2); add('guard', 1); }, log: 'Born to the forge at Brackwater.', go: 'naming' },
+      { t: 'A foundling, raised by the grey sisters of the fen abbey.', hint: 'Wits +2 · Guard +1',
+        fx: s => { s.origin = 'abbey'; add('wits', 2); add('guard', 1); }, log: 'Raised by the grey sisters of the fen abbey.', go: 'naming' },
+      { t: 'The unclaimed bastard of Lord Garrick Thorne.', hint: 'Horsemanship +2 · Might +1 · a secret',
+        fx: s => { s.origin = 'bastard'; add('horse', 2); add('might', 1); add('renown', 1); }, log: 'Born the unclaimed child of Lord Garrick Thorne.', go: 'naming' }
+    ]
+  });
+
+  S('naming', {
+    chapter: 'Prologue',
+    type: 'name',
+    art: 'quill',
+    text: s => `${ORIGIN_LINE[s.origin]}
+
+What name will the chronicle carry?`,
+    go: 'edric1'
+  });
+
+  // ------------------------------------------------------------ Chapter I
+  S('edric1', {
+    chapter: 'I · The Hedge Knight',
+    art: 'shield',
+    text: s => `The knight who rides into Brackwater on a grey mare is older than any knight in the songs. His mail is patched with boiled leather. His shield has been painted over so many times you can't tell what the sigil used to be. He pays for his ale in copper.
+
+His name is Ser Edric Vane, and by supper the whole village knows he is looking for a squire. By moonrise three boys have tried for the place. All three went home with bruises.
+
+You find him in the stable, brushing down the mare. He doesn't turn around.
+
+"Well?" he says. "Convince me."`,
+    choices: [
+      { t: 'Heave his armor chest onto the cart. One-handed.', check: { stat: 'might', dc: 2 },
+        pass: s => { add('edric', 1); flag('edricHow', 'might'); }, fail: s => flag('edricHow', 'mightFail'),
+        go: 'edric2' },
+      { t: 'Tell him his mare is favouring her left fore, and why.', check: { stat: 'wits', dc: 2 },
+        pass: s => { add('edric', 1); flag('edricHow', 'wits'); }, fail: s => flag('edricHow', 'witsFail'),
+        go: 'edric2' },
+      { t: 'Tell him the truth: you will work for nothing but the chance.', hint: 'Honor +1',
+        fx: s => { add('honor', 1); add('edric', 1); flag('edricHow', 'honest'); }, go: 'edric2' }
+    ]
+  });
+
+  S('edric2', {
+    chapter: 'I · The Hedge Knight',
+    art: 'shield',
+    text: s => {
+      const how = {
+        might: 'The chest lands on the cart with a crack that startles the mare. Edric looks at it, then at you, for a long moment. "Strong," he says. "Good. Strength is the easy part to teach."',
+        mightFail: 'The chest slips. Edric catches it before it takes your foot off. "Strong enough to try, and fool enough to try it one-handed," he says. "That\'s most of knighthood. You\'ll do."',
+        wits: 'He lifts the hoof, finds the stone you knew would be there, and pries it free. "Most boys look at the knight," he says. "You looked at the horse. That\'s rarer."',
+        witsFail: 'He lifts the hoof. Nothing there. He checks the other one anyway. "Wrong leg," he says, "but you looked. Most boys only look at the knight."',
+        honest: 'He laughs, short and surprised, the first laugh you\'ve heard from him. "Nothing is what I can afford," he says. "Nobody\'s ever offered it so politely."'
+      }[s.flags.edricHow];
+      return `${how}
+
+"We ride at dawn. In spring there's a tourney at Emberhold, the Ember Tourney, the king's own. There's a purse for the squires' lists. If you're any good by then, you'll win it, and I'll eat something other than oat porridge."
+
+You don't sleep that night. In the morning Brackwater gets smaller behind you until it disappears into the reeds.`;
+    },
+    choices: [{ t: 'Ride with Ser Edric', log: 'Took service as squire to Ser Edric Vane, a hedge knight.', go: 'train1' }]
+  });
+
+  // ------------------------------------------------------------ Chapter II
+  const FOCUS = [
+    { k: 'blade', t: 'The blade: cut, thrust, and never stop moving.', hint: 'Might +1', stat: 'might', line: 'drilled with the blade until your palms bled' },
+    { k: 'shield', t: 'The shield: the man who lives is the man who wins.', hint: 'Guard +1', stat: 'guard', line: 'took a thousand blows on the shield' },
+    { k: 'saddle', t: 'The saddle: a knight is half horse.', hint: 'Horsemanship +1', stat: 'horse', line: 'rode until the mare knew you better than Edric' },
+    { k: 'letters', t: 'Letters and lineages: know who you are bowing to.', hint: 'Wits +1', stat: 'wits', line: 'learned every house\'s lineage by firelight' }
+  ];
+
+  function focusChoices(next) {
+    return s => FOCUS.filter(f => !s.flags['focus_' + f.k]).map(f => ({
+      k: f.k, t: f.t, hint: f.hint,
+      fx: () => { add(f.stat, 1); flag('focus_' + f.k); s.flags.lastFocus = f.line; },
+      go: next
+    }));
+  }
+
+  S('train1', {
+    chapter: 'II · Steel and Straw',
+    art: 'sword',
+    text: `The winter is long and wet. Edric takes service where he can find it: guarding a salt merchant, collecting a debt for a minor lord, standing behind a hedge-lord's chair at a wedding where nobody speaks to him.
+
+In between, he teaches you. He's a hard teacher and a fair one, and he never praises anything twice.
+
+"Pick one thing to be good at first," he says. "A squire who tries to learn everything at once learns nothing."`,
+    choices: focusChoices('train2')
+  });
+
+  S('train2', {
+    chapter: 'II · Steel and Straw',
+    art: 'sword',
+    text: s => `By midwinter you've ${s.flags.lastFocus}. Edric grunts, which you have learned is approval.
+
+"Now the second thing," he says.`,
+    choices: focusChoices('spar')
+  });
+
+  S('spar', {
+    chapter: 'II · Steel and Straw',
+    art: 'sword',
+    text: s => `On the first dry morning of the thaw, Edric tosses you a blunted practice sword and takes up his own.
+
+"Words are wind," he says. "Show me what you've learned. And watch my feet. A man's feet tell you what his blade is about to do, if you have the wits to read them."`,
+    choices: [{ t: 'Raise your blade', go: 'spar_duel' }]
+  });
+
+  S('spar_duel', {
+    chapter: 'II · Steel and Straw',
+    type: 'duel', foe: 'edric', tutorial: true,
+    win: 'spar_after', lose: 'spar_after'
+  });
+
+  S('spar_after', {
+    chapter: 'II · Steel and Straw',
+    art: 'fire',
+    text: s => `${s.last && s.last.won
+      ? 'Edric picks himself up out of the mud and stares at you. Then he laughs until he has to sit down. "Seven years," he says. "Seven years since anyone put me on my back. Don\'t let it go to your head."'
+      : 'You end up on your back in the mud with a blunted point resting on your collar. "Better," Edric says, offering you a hand. "You lasted longer than I did, my first time."'}
+
+That night you camp in the lee of a ruined watchtower. Edric is in a talking mood, which happens about once a season.`,
+    onEnter: s => { if (s.last && s.last.won) { add('edric', 1); add('renown', 1); } },
+    choices: [
+      { t: 'Ask him what used to be painted on his shield.', show: s => !s.flags.askedShield, fx: s => flag('askedShield'), go: 'edric_past' },
+      { t: 'Ask him whether the Hollow Wyrm was real.', show: s => !s.flags.askedWyrm, fx: s => flag('askedWyrm'), go: 'wyrm_lore' },
+      { t: 'Sleep. Emberhold is ten days\' ride.', go: 'road1' }
+    ]
+  });
+
+  S('edric_past', {
+    chapter: 'II · Steel and Straw',
+    art: 'shield',
+    text: `Edric is quiet a long time. Then he scrapes at the edge of his shield with his thumbnail until a fleck of old gold paint shows under the brown.
+
+"A bell," he says. "Gold on red. I was Ember Guard once. The king's own sworn shield."
+
+"Twelve years ago the king sent us to a village called Ashford. Somebody there had been practicing embercraft, the old fire-craft, the kind you get from the Wyrm's blood. The order was to burn the whole village. Every house, so nothing could hide."
+
+He puts another stick on the fire.
+
+"I wouldn't do it. So the king took my bell, and Ashford burned anyway. I've been a hedge knight since. Now you know why nobody at court speaks to me."`,
+    onEnter: s => { flag('knowsEdricPast'); add('edric', 1); },
+    choices: [
+      { t: 'Ask him whether he regrets it.', go: 'edric_past2' },
+      { t: 'Say nothing. Sit with him.', fx: s => add('edric', 1), go: 'spar_after_more' }
+    ]
+  });
+
+  S('edric_past2', {
+    chapter: 'II · Steel and Straw',
+    art: 'shield',
+    text: `"Refusing? Never," he says. "Failing to stop it? Every day."
+
+"Remember this, squire. A vow is easy on a feast day. You find out what it's worth when your lord gives you an order you can't stomach."`,
+    onEnter: s => flag('edricLesson'),
+    choices: [{ t: 'Remember it', go: 'spar_after_more' }]
+  });
+
+  S('wyrm_lore', {
+    chapter: 'II · Steel and Straw',
+    art: 'wyrm',
+    text: s => `"Real as you," Edric says. "Or so the Ostry scholars swear. A great worm of fire that came out of the sea and made this island its nest. The first kings bled it and bound it beneath the Crownfell with chains of iron and oath."
+
+"Its blood is where embercraft comes from. Fire that obeys a word. The houses banned it three hundred years ago, because every man who ever used it went mad or went to ash."
+${s.origin === 'abbey' ? `
+You remember something the grey sisters taught you, the old rhyme they made the children chant at vespers: *While the six are one, the Wyrm will sleep. When the six are none, the Wyrm will keep.* Keep what, you always wondered.
+
+"The sisters say the binding holds while the houses keep faith with each other," you tell him.
+
+Edric looks at you strangely. "Then we'd best hope the houses keep faith," he says.` : `
+"They say it sleeps as long as the six houses keep faith with each other," he adds. "Which is a comfort, if you've never met the six houses."`}`,
+    onEnter: s => { flag('wyrmLore'); if (s.origin === 'abbey') flag('wyrmRhyme'); },
+    choices: [{ t: 'Watch the fire burn down', go: 'spar_after_more' }]
+  });
+
+  S('spar_after_more', {
+    chapter: 'II · Steel and Straw',
+    art: 'fire',
+    noCount: true,
+    text: 'The fire burns low. An owl calls somewhere in the ruin above you.',
+    choices: [
+      { t: 'Ask him what used to be painted on his shield.', show: s => !s.flags.askedShield, fx: s => flag('askedShield'), go: 'edric_past' },
+      { t: 'Ask him whether the Hollow Wyrm was real.', show: s => !s.flags.askedWyrm, fx: s => flag('askedWyrm'), go: 'wyrm_lore' },
+      { t: 'Sleep. Emberhold is ten days\' ride.', go: 'road1' }
+    ]
+  });
+
+  // ------------------------------------------------------------ Chapter III
+  S('road1', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `Spring comes in green and all at once. Three days out from Emberhold, where the King's Road bends through Ashwood, you hear a woman scream.
+
+Around the bend a carriage lies on its side in the ditch. The banner on it is a black heron on grey: House Corvane, the marsh lords of the Fenmarch. Six men in mismatched mail are hauling a guard off the driver's bench. Two more guards are already dead in the road.
+
+Edric's sword is out before you've finished counting.
+
+"Six," he says. "Squire—"`,
+    choices: [
+      { t: 'Charge in at Edric\'s side.', log: 'Charged the brigands on the King\'s Road beside Ser Edric.', go: 'road_duel' },
+      { t: 'Slip through the trees and take them from behind.', check: { stat: 'wits', dc: 3 },
+        log: 'Flanked the brigands on the King\'s Road.',
+        onPass: 'road_flank', onFail: 'road_flank_fail' },
+      { t: 'Ride back for the guards at the waystation.', hint: 'Honor −1',
+        fx: s => { add('honor', -1); add('edric', -1); flag('edricWounded'); flag('ranFromRoad'); },
+        log: 'Rode for help on the King\'s Road, and left Ser Edric to fight alone.',
+        go: 'road_run' }
+    ]
+  });
+
+  S('road_duel', {
+    chapter: 'III · The King\'s Road',
+    type: 'duel', foe: 'brigand',
+    win: 'road_won', lose: 'road_lost'
+  });
+
+  S('road_flank', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `You go through the ash trees low and quiet, the way you used to stalk herons in the reeds as a child. Edric draws them toward him with a bellow. When the last of them turns his back on you, you're already there.
+
+Two go down before they understand they've been flanked. The rest run for the woods, and their captain runs fastest.`,
+    onEnter: s => { add('renown', 1); add('edric', 1); },
+    choices: [{ t: 'See to the carriage', go: 'road_isolde' }]
+  });
+
+  S('road_flank_fail', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `A branch cracks under your boot. The brigand captain spins round, a broad man with a notched axe and a grin full of gaps.
+
+"Here's a little one," he says, and comes at you.`,
+    choices: [{ t: 'Fight', go: 'road_duel' }]
+  });
+
+  S('road_won', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `The captain goes down hard and stays down. When the others see it they break and scatter into Ashwood. Edric, breathing hard, wipes his blade on a dead man's cloak.
+
+"Not bad," he says. "Keep that up and you'll be unbearable."`,
+    onEnter: s => { add('renown', 1); add('edric', 1); },
+    choices: [{ t: 'See to the carriage', go: 'road_isolde' }]
+  });
+
+  S('road_lost', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `The axe-haft catches your temple and the world tips sideways. You come round in the ditch with Edric standing over you. Three dead brigands lie around him and he's bleeding from a cut along his jaw.
+
+"The rest ran," he says. "You held their captain long enough for me to finish the others. That counts. Get up."`,
+    onEnter: s => add('edric', 1),
+    choices: [{ t: 'See to the carriage', go: 'road_isolde' }]
+  });
+
+  S('road_run', {
+    chapter: 'III · The King\'s Road',
+    art: 'road',
+    text: `You ride harder than you've ever ridden. By the time you bring back the four waystation guards it's over. The brigands are gone, and Edric is sitting against the carriage wheel with his hand pressed to a deep wound in his side.
+
+He doesn't say anything. He doesn't have to.
+
+"Six against one," a guard says, looking at the bodies. "The old man killed four of them."
+
+Edric will heal, mostly. He'll ride stiffly for the rest of his life.`,
+    choices: [{ t: 'See to the carriage', go: 'road_isolde' }]
+  });
+
+  S('road_isolde', {
+    chapter: 'III · The King\'s Road',
+    art: 'heron',
+    text: s => `The woman who climbs out of the overturned carriage is perhaps twenty. She's in grey riding silk, and she has a small knife in her fist with blood on the blade. She looks at the bodies before she looks at you.
+
+"Isolde Corvane," she says. "Of Heronmere. I'd curtsey, but I've just stabbed a man and my knees are telling me to sit down."
+
+While Edric sees to her surviving guard, you search the dead brigand captain. Under his brigandine he wears a strip of cloth knotted around his arm, dyed a deep bramble red.
+
+Thorne red. The color of the Highmoor lords.`,
+    choices: [
+      { t: 'Show the cloth to Lady Isolde.', fx: s => { add('isolde', 1); flag('isoldeSawCloth'); }, go: 'road_isolde2' },
+      { t: 'Pocket it quietly. Evidence is worth more unseen.', hint: 'Wits', fx: s => flag('hasCloth'), log: 'Kept a strip of Thorne-red cloth taken from a brigand\'s arm.', go: 'road_reward' },
+      { t: 'Leave it. The quarrels of great houses are no squire\'s business.', go: 'road_reward' }
+    ]
+  });
+
+  S('road_isolde2', {
+    chapter: 'III · The King\'s Road',
+    art: 'heron',
+    text: `Isolde turns the cloth over in her fingers. On the inside, where nobody would see it, the dye is patchy and new.
+
+"Thorne red," she says. "Or someone who wants it to look that way, and dyed it last week. Lord Garrick's men wear their colors on their shields, where you can see them coming. That's what I find most irritating about him."
+
+She tucks it into her sleeve. "Someone wanted a Corvane dead on the King's Road with a Thorne cloth beside her. I'd like to know who."`,
+    onEnter: s => flag('clothDyedNew'),
+    choices: [{ t: 'Help her mount', go: 'road_reward' }]
+  });
+
+  S('road_reward', {
+    chapter: 'III · The King\'s Road',
+    art: 'heron',
+    text: s => `Lady Isolde rides the rest of the way to Emberhold on your mare, and you walk at her stirrup. At the city gate she stops.
+
+"I pay my debts," she says. "I can give you a purse, which you look like you need. Or I can give you this." She unpins a brooch from her collar, a heron feather in silver. "Show it at any Corvane door and you'll be let in. A purse runs out. A favor keeps."`,
+    choices: [
+      { t: 'Take the purse.', hint: 'Silver +12', fx: s => add('gold', 12), log: 'Accepted a purse from Lady Isolde Corvane.', go: 'tourney1' },
+      { t: 'Take the heron brooch.', hint: 'Lady Isolde\'s favor', fx: s => { add('isolde', 1); flag('isoldeToken'); }, log: 'Accepted the heron brooch of Lady Isolde Corvane.', go: 'tourney1' },
+      { t: 'Refuse both. A knight doesn\'t take payment for doing what\'s right.', hint: 'Honor +1',
+        fx: s => { add('honor', 1); add('isolde', 1); add('edric', 1); }, log: 'Refused any reward for saving Lady Isolde Corvane.', go: 'tourney1_refused' }
+    ]
+  });
+
+  S('tourney1_refused', {
+    chapter: 'III · The King\'s Road',
+    art: 'heron',
+    noCount: true,
+    text: `Isolde studies you as if you were a lineage she hadn't heard of.
+
+"Then I owe you," she says, "and I hate owing people. You've made yourself memorable, squire."
+
+Behind you, Edric is trying very hard not to smile.`,
+    choices: [{ t: 'Enter Emberhold', go: 'tourney1' }]
+  });
+
+  // ------------------------------------------------------------ Chapter IV
+  const WARES = [
+    { k: 'lance', t: 'An ash lance with a true grain', cost: 8, hint: 'Horsemanship +1', stat: 'horse' },
+    { k: 'whet', t: 'A whetstone, and an hour\'s lesson from a sellsword', cost: 6, hint: 'Might +1', stat: 'might' },
+    { k: 'brig', t: 'A riveted brigandine, only slightly bloodstained', cost: 9, hint: 'Guard +1', stat: 'guard' },
+    { k: 'book', t: 'A battered chronicle of the Wyrm Wars', cost: 5, hint: 'Wits +1 · lore', stat: 'wits' }
+  ];
+
+  S('tourney1', {
+    chapter: 'IV · The Ember Tourney',
+    art: 'bell',
+    text: s => `Emberhold is the biggest place you've ever seen. Every roof is red tile, and the great bell-tower of House Halloran rings the hours over all of it. Atop the hill stands the keep where the Ember Throne sits. It's a chair of black iron, said to be forged from the Wyrm's own chains.
+
+The tourney field is ringed with pavilions, one for every house: Halloran gold, Corvane grey, Thorne red, Merrow silver, Ostry violet, Dunmore iron. Edric registers you for the squires' lists, then hands you what little silver he has.
+
+"Spend it on something that keeps you alive," he says.
+
+The market under the walls is full of things that might.`,
+    choices: s => [
+      ...WARES.filter(w => !s.flags['bought_' + w.k]).map(w => ({
+        k: w.k, t: w.t, hint: `${w.cost} silver · ${w.hint}`, cost: w.cost,
+        disabled: s.gold < w.cost ? 'Not enough silver' : null,
+        fx: () => { add(w.stat, 1); flag('bought_' + w.k); if (w.k === 'book') flag('hasBook'); },
+        go: 'tourney1'
+      })),
+      { k: 'done', t: 'Go to the lists.', go: 'tourney2' }
+    ]
+  });
+
+  S('tourney2', {
+    chapter: 'IV · The Ember Tourney',
+    art: 'bell',
+    text: s => `At the squires' lists a young man in gold velvet is handing out ribbons to whoever asks. It's Prince Aurel Halloran, the king's heir, and he's drunk, generous, and delighted with everything. Behind him, under the royal canopy, his elder sister Princess Maud sits reading a ledger and not delighted with anything.
+
+A tall squire in Thorne red shoulders past you on the way to the lists. That's Bram Thorne, Lord Garrick's nephew, and the favorite to win.${s.origin === 'bastard'
+      ? ` He stops dead when he sees your face.
+
+"Seven hells," Bram says. "You've got my uncle's jaw."`
+      : ` He looks you up and down. "Fen mud on your boots," he says. "They let anyone in this year."`}`,
+    choices: [
+      { t: 'Bow to Prince Aurel and accept his ribbon.', fx: s => add('aurel', 1), go: 'tourney2_aurel' },
+      { t: 'Ask Princess Maud what she\'s reading.', fx: s => add('maud', 1), go: 'tourney2_maud' },
+      { t: 'Answer Bram.', go: 'tourney2_bram' }
+    ]
+  });
+
+  S('tourney2_aurel', {
+    chapter: 'IV · The Ember Tourney', art: 'bell',
+    text: `"A fen squire!" Prince Aurel pins a gold ribbon to your shoulder. "Wonderful. Win, and I'll drink to you. Lose, and I'll drink to you anyway. I'm going to drink regardless, you understand. Nothing personal."
+
+He means it kindly. You find you like him, and you wonder whether anyone has ever told him no.`,
+    choices: [{ t: 'To the lists', go: 'joust' }]
+  });
+
+  S('tourney2_maud', {
+    chapter: 'IV · The Ember Tourney', art: 'bell',
+    text: `Maud doesn't look up. "Grain tallies from the Heartvale," she says. "We're short a fifth on last year. Merrow's ships want twice the price to bring it in. Ostry has offered a loan, which they've never once done in a century."
+
+Then she does look up, and her eyes are sharper than her brother's will ever be. "The realm starves on paper first, squire. Then in the streets. Then everyone acts surprised. Go and win your tourney."`,
+    onEnter: s => flag('maudGrain'),
+    choices: [{ t: 'To the lists', go: 'joust' }]
+  });
+
+  S('tourney2_bram', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble',
+    text: s => `You could laugh it off, or you could rise to it.`,
+    choices: [
+      { t: '"Then the mud will be the last thing you see on your way down."', fx: s => { add('bram', -1); add('renown', 1); flag('bramRival'); }, go: 'tourney2_bram2' },
+      { t: '"Good luck in the lists, Thorne." Offer your hand.', fx: s => { add('bram', 1); add('honor', 1); }, go: 'tourney2_bram2' }
+    ]
+  });
+
+  S('tourney2_bram2', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble', noCount: true,
+    text: s => s.flags.bramRival
+      ? `Bram grins like a wolf. "Oh, I like you," he says. "I'll enjoy this." The squires nearby start taking bets.`
+      : `Bram blinks, then takes your hand in a grip like a vice. "Huh," he says. "Manners. Good luck yourself, fen squire. You'll need it."`,
+    choices: [{ t: 'To the lists', go: 'joust' }]
+  });
+
+  S('joust', {
+    chapter: 'IV · The Ember Tourney',
+    type: 'joust', foe: 'rennick',
+    win: 'joust_won', lose: 'joust_lost'
+  });
+
+  S('joust_won', {
+    chapter: 'IV · The Ember Tourney', art: 'lance',
+    text: `Rennick Dunmore goes over his horse's tail with a clatter of iron, and the crowd roars. You hear your own name shouted from the stands by people who didn't know it an hour ago.
+
+Prince Aurel waves a wine cup at you from the royal box. Edric nods once, which from him is a parade.
+
+The squires' melee is next. There's one name left on the board opposite yours: Bram Thorne.`,
+    onEnter: s => { add('renown', 2); s.flags.joustWon = true; },
+    choices: [{ t: 'Take up your sword', go: 'melee_intro' }]
+  });
+
+  S('joust_lost', {
+    chapter: 'IV · The Ember Tourney', art: 'lance',
+    text: `The ground hits you like a wall. When the stars clear, Rennick Dunmore is circling the lists with his visor up, and the crowd is cheering someone else's name.
+
+Edric hauls you up by the collar. "Unhorsed is not beaten," he says. "The melee counts double. Get your sword."
+
+There's one name on the board opposite yours: Bram Thorne.`,
+    choices: [{ t: 'Take up your sword', go: 'melee_intro' }]
+  });
+
+  S('melee_intro', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble',
+    text: s => `Bram Thorne is the best squire on the island. Everyone says so, including Bram. He's already won four bouts today without breaking a sweat.
+
+${s.flags.bramRival ? '"Fen mud," he says as you step onto the sand, and grins.' : '"No hard feelings, fen squire," he says as you step onto the sand.'}
+
+${s.origin === 'bastard' ? 'In the Thorne pavilion a big grey-bearded man has risen to his feet to watch. Lord Garrick Thorne is staring at you, not at his nephew.' : 'In the Thorne pavilion Lord Garrick Thorne leans forward to watch his nephew finish the day.'}`,
+    choices: [{ t: 'Fight Bram Thorne', go: 'melee' }]
+  });
+
+  S('melee', {
+    chapter: 'IV · The Ember Tourney',
+    type: 'duel', foe: 'bram',
+    win: 'tourney_victor', lose: 'tourney_defeat'
+  });
+
+  S('tourney_victor', {
+    chapter: 'IV · The Ember Tourney', art: 'crown',
+    text: s => `Bram yields with your blunted point at his throat. For a heartbeat the whole field is silent. Then it isn't.
+
+Prince Aurel himself comes down to the sand to hand you the squires' purse. He pumps your hand. "Magnificent! Ask a boon. Anything within reason, and a few things outside it."`,
+    onEnter: s => { add('renown', 3); add('gold', 10); flag('tourneyChampion'); OB.chron('Won the squires\' melee at the Ember Tourney, defeating Bram Thorne.'); },
+    choices: [
+      { t: '"A seat at the high table tonight for Ser Edric Vane."', hint: 'Edric', fx: s => { add('edric', 2); flag('edricHonored'); }, go: 'victor_edric' },
+      { t: '"Your purse is plenty, Highness. Perhaps a second one?"', hint: 'Silver +15', fx: s => { add('gold', 15); add('aurel', 1); }, go: 'feast1' },
+      { t: '"Give Bram Thorne a place in your household. He fought better than the score says."', hint: 'Bram · Honor', fx: s => { add('bram', 2); add('honor', 1); flag('bramOwes'); }, go: 'victor_bram' }
+    ]
+  });
+
+  S('victor_edric', {
+    chapter: 'IV · The Ember Tourney', art: 'crown',
+    text: `Prince Aurel's smile falters, just for a moment, when he hears the name. Somewhere behind him a courtier murmurs *Ashford*.
+
+Then the prince shrugs. "Done! My father will hate it. That's half the fun."
+
+Edric doesn't say a word when you tell him. He goes very still, then turns away to see to the horses. He's gone a long time.`,
+    choices: [{ t: 'Dress for the feast', go: 'feast1' }]
+  });
+
+  S('victor_bram', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble',
+    text: `Bram stares at you as though you'd sprouted wings. Then he barks a laugh. "A place with the Hallorans? My uncle will have kittens."
+
+He sobers. "But I'll remember it, fen squire. Thornes don't forget a debt, either way."`,
+    choices: [{ t: 'Dress for the feast', go: 'feast1' }]
+  });
+
+  S('tourney_defeat', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble',
+    text: s => `Bram's blade turns yours, and then you're on your knees with the taste of sand in your mouth. The marshal calls it.
+
+Bram pulls off his helm, sweat-soaked and grinning, and offers you his hand.`,
+    choices: [
+      { t: 'Take it.', fx: s => { add('bram', 1); add('honor', 1); }, go: 'defeat_take' },
+      { t: 'Get up on your own.', fx: s => { add('bram', -1); flag('bramRival'); }, go: 'defeat_refuse' }
+    ]
+  });
+
+  S('defeat_take', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble', noCount: true,
+    text: `"Best bout I've had all year," Bram says, hauling you up. He means it. "Come find me at the feast. I'll pour you something better than you deserve."`,
+    choices: [{ t: 'Dress for the feast', go: 'feast1' }]
+  });
+
+  S('defeat_refuse', {
+    chapter: 'IV · The Ember Tourney', art: 'bramble', noCount: true,
+    text: `Bram lets his hand fall. "Suit yourself," he says. "Next time, fen squire." He doesn't say it like a threat. More like a promise he's looking forward to.`,
+    choices: [{ t: 'Dress for the feast', go: 'feast1' }]
+  });
+
+  // ------------------------------------------------------------ Chapter V
+  S('feast1', {
+    chapter: 'V · The Feast of Embers',
+    art: 'cup',
+    text: s => `The great hall of Emberhold is lit by a thousand candles and a hearth big enough to stable a horse in. King Osric Halloran sits on the Ember Throne. He's old, thin as a heron, and his hands shake.
+
+All six houses are here. Lord Garrick Thorne is loud at one table. Lady Isolde sits with her ailing father at another. Countess Sabeth Merrow wears more silver than the royal treasury holds. Magister Fenwick Ostry, the scholar-lord of the Ashcliffs, is soft-spoken in violet. Lord Dunmore of the Iron Key says nothing to anyone.
+
+${s.flags.edricHonored ? 'Edric sits at the high table, stiff as a lance, in a borrowed doublet. Half the hall is pretending not to stare at him.' : 'Edric stands with the other hedge knights by the door, where nobody has to look at him.'}
+
+Squires serve at the feast. The steward tells you to pick a table and keep the cups full.`,
+    choices: [
+      { t: 'Pour for the Thorne table.', go: 'feast_thorne' },
+      { t: 'Pour for the Corvane table.', go: 'feast_corvane' },
+      { t: 'Pour for the royal dais.', go: 'feast_royal' }
+    ]
+  });
+
+  S('feast_thorne', {
+    chapter: 'V · The Feast of Embers', art: 'bramble',
+    text: s => s.origin === 'bastard'
+      ? `Lord Garrick Thorne holds out his cup without looking at you. Then he does look at you, and the cup stops in the air.
+
+"Your mother," he says quietly, under the noise of the hall. "Was her name Ailsa? Of Brackwater?"
+
+You nod. You can't do anything else.
+
+He's quiet a long moment. "I was a younger man and a worse one," he says. "I'd have come back for her. My father had other plans." He drinks. "We'll talk after this. You and I. I owe you more than one conversation."
+
+Then he turns away, loud again, and roars at a joke he didn't hear.`
+      : `Lord Garrick Thorne is a big man with a big laugh, and he drinks like the Highmoors are on fire. "The fen squire," he says when he sees you. "You gave my nephew a lesson. Good. Bram needs those."
+
+He leans in, wine-sour. "They'll tell you Thornes are brutes, squire. Maybe so. But when a Thorne wants a man dead, he tells him so to his face, and then he does it in daylight. Remember that."`,
+    onEnter: s => { add('garrick', 1); if (s.origin === 'bastard') flag('garrickKnows'); },
+    choices: [{ t: 'The king rises to speak', go: 'feast_poison' }]
+  });
+
+  S('feast_corvane', {
+    chapter: 'V · The Feast of Embers', art: 'heron',
+    text: s => `${s.flags.isoldeToken ? 'Lady Isolde sees the heron brooch on your collar and smiles behind her cup.' : 'Lady Isolde recognizes you at once.'} "My rescuer," she says. "Sit, pour, and look as if you're doing neither. I want you to watch something for me."
+
+She nods toward the Ostry table. "Magister Fenwick. He's lifted his cup to every toast tonight and never once drunk from it. And his cupbearer has just gone up to the dais with a fresh flagon. Ostry cupbearers don't serve the king."
+${s.flags.isoldeSawCloth || s.flags.hasCloth ? `
+"And your Thorne-red brigands on the King's Road," she adds softly. "That's two odd things in one week. I don't like two odd things."` : ''}`,
+    onEnter: s => { add('isolde', 1); flag('noticedOstry'); },
+    choices: [{ t: 'The king rises to speak', go: 'feast_poison' }]
+  });
+
+  S('feast_royal', {
+    chapter: 'V · The Feast of Embers', art: 'bell',
+    text: s => `The royal dais is a sea of gold plate. Prince Aurel waves you over for more wine, then more again. Princess Maud covers her own cup with her hand.
+
+"Watch the cupbearers," she says to you, very low, without moving her lips. "Not mine. That one." A thin man in violet has just set a fresh flagon at her father's elbow. "Ostry livery. Ostry doesn't serve this table. Why is Ostry serving this table?"
+
+Before you can answer, the king's steward strikes the floor three times with his staff.`,
+    onEnter: s => { add('maud', 1); flag('noticedOstry'); },
+    choices: [{ t: 'The king rises to speak', go: 'feast_poison' }]
+  });
+
+  S('feast_poison', {
+    chapter: 'V · The Feast of Embers',
+    art: 'flame',
+    text: s => `King Osric rises, trembling, and lifts his cup.
+
+"To the houses of Hallowmere," he says. "Six and one."${s.flags.tourneyChampion ? ` He nods at you. "And to the fen squire who humbled the Highmoors today."` : ''}
+
+He drinks.
+
+For a moment nothing happens. Then light shows under his skin, threads of orange fire, like a forge seen through paper. The king opens his mouth and smoke comes out of it. He burns from the inside, standing on the dais in front of every great house in the realm, and doesn't make a sound.
+
+Then the screaming starts.
+
+"Thorne!" Princess Maud is on her feet with her father's ashes on her sleeves. "That cup came from the Thorne table! Seize him!"
+
+The Ember Guard draw steel and go for Lord Garrick. Thorne men overturn tables. The great doors are barred from outside. In the chaos you see Lady Isolde slip behind a tapestry that shouldn't have a door behind it. Prince Aurel stands frozen, staring at the empty throne.
+
+Edric is at your shoulder, sword drawn. ${s.flags.edricWounded ? 'He\'s favouring his wounded side.' : ''}
+
+"Whatever you're going to do," he says, "do it now."`,
+    onEnter: s => OB.chron('Witnessed the death of King Osric Halloran by embercraft at the Feast of Embers.'),
+    choices: [
+      { t: 'Get the prince and princess out through the kitchens.', hint: 'Side with House Halloran',
+        fx: s => { s.patron = 'halloran'; add('maud', 1); add('aurel', 1); },
+        log: 'Saved Prince Aurel and Princess Maud from the burning hall.', go: 'escape_halloran' },
+      { t: s => s.flags.garrickKnows ? 'Stand between your father and the Ember Guard.' : 'Stand between Lord Garrick and the Ember Guard. He didn\'t do this.', hint: 'Side with House Thorne',
+        fx: s => { s.patron = 'thorne'; add('garrick', 2); },
+        log: s => s.flags.garrickKnows ? 'Stood with your father, Lord Garrick Thorne, against the Ember Guard.' : 'Stood with Lord Garrick Thorne against the Ember Guard.', go: 'escape_thorne' },
+      { t: 'Follow Lady Isolde behind the tapestry.', hint: 'Side with House Corvane',
+        fx: s => { s.patron = 'corvane'; add('isolde', 1); },
+        log: 'Followed Lady Isolde Corvane out of the hall by a hidden stair.', go: 'escape_corvane' }
+    ]
+  });
+
+  // escapes: each ends at the stair where Edric holds the line
+  S('escape_halloran', {
+    chapter: 'V · The Feast of Embers', art: 'bell',
+    text: `You grab Prince Aurel by his velvet collar and haul. Maud doesn't need hauling. She's already moving, her skirts gathered in her fists. You go through the servants' door, down past the kitchen fires and the screaming cooks, toward the old postern stair that leads to the stables.
+
+Behind you the Ember Guard are fighting their way through the kitchens. Some are hunting Thornes, and some are hunting anyone at all. Edric stops at the top of the narrow stair and turns around.
+
+"Go," he says. "It's a narrow stair. One man can hold it a while."`,
+    choices: s => edricChoices('hold')
+  });
+
+  S('escape_thorne', {
+    chapter: 'V · The Feast of Embers', art: 'bramble',
+    text: s => `You plant yourself in front of Lord Garrick with a carving knife in your fist and no idea what you're doing. Bram is on one side of you and Edric on the other. Garrick bellows. "Thornes! To me! We go out the north gate or not at all!"
+
+You fight your way to the north stair, a knot of red cloaks around one old lord. ${s.origin === 'bastard' && s.flags.garrickKnows ? 'Twice Garrick pulls you out of a blow\'s way with a hand on your collar, the way a father might.' : 'Garrick fights like a bear, roaring with every swing.'}
+
+At the head of the north stair Edric stops and turns around.
+
+"Go," he says. "It's a narrow stair. One man can hold it a while."`,
+    choices: s => edricChoices('hold')
+  });
+
+  S('escape_corvane', {
+    chapter: 'V · The Feast of Embers', art: 'heron',
+    text: `Behind the tapestry is a passage only a hand wide. Isolde moves through it as if she's done this before, which you suspect she has.
+
+"Every great hall has a way out that the steward doesn't know about," she says over her shoulder. "Corvanes make it our business to know."
+
+The passage comes out on a servants' stair above the river gate. Behind you, boots. The Ember Guard have found the tapestry. Edric squeezes through last and turns around in the narrow way.
+
+"Go," he says. "One man can hold a hole like this all night."`,
+    choices: s => edricChoices('hold')
+  });
+
+  function edricChoices() {
+    return [
+      { t: 'Go. Get your charge to safety.', hint: 'Your liege\'s trust',
+        fx: s => { add(OB.patronRel(), 1); flag('edricDead'); },
+        log: 'Left Ser Edric Vane holding the stair, and did not look back.', go: 'stair_left' },
+      { t: 'Turn back. You won\'t leave him.', hint: 'Fight the Ember Guard captain',
+        log: 'Turned back on the stair for Ser Edric Vane.', go: 'stair_duel' }
+    ];
+  }
+
+  S('stair_left', {
+    chapter: 'V · The Feast of Embers', art: 'shield',
+    text: s => `You go. Behind you, steel rings on steel, again and again, longer than any one man should be able to stand.
+
+Then it stops.
+
+${s.patron === 'halloran' ? 'You get the Halloran heirs onto horses in the stable yard and out through the postern gate into the dark.' : s.patron === 'thorne' ? 'You get Lord Garrick through the north gate, where his riders are waiting with torches.' : 'You and Isolde take a fisherman\'s boat from the river gate and let the current carry you out into the dark.'}
+
+At dawn, from a hill a league away, you see the smoke still rising over Emberhold. Somewhere in it is the old knight who took a fen nobody for his squire and never asked for anything back.`,
+    onEnter: s => OB.chron('Ser Edric Vane died holding the stair at Emberhold.'),
+    choices: [{ t: 'Ride on', go: 'knighting' }]
+  });
+
+  S('stair_duel', {
+    chapter: 'V · The Feast of Embers',
+    type: 'duel', foe: s => s.flags.edricWounded ? 'captain_hard' : 'captain',
+    win: 'stair_saved', lose: 'stair_lost'
+  });
+
+  S('stair_saved', {
+    chapter: 'V · The Feast of Embers', art: 'shield',
+    text: s => `The Ember Guard captain goes down the stair head over heels and takes two of his men with him. The rest hesitate, and that's all you need. You get Edric's arm over your shoulder and run.
+
+"Fool," he gasps, half laughing. "Fool squire. I'd have held."
+
+"I know," you tell him. "I couldn't let you."
+
+${s.patron === 'halloran' ? 'Princess Maud waited for you at the stable gate. She looks at you as if she\'s working out a sum and doesn\'t like the answer. "You left me to go back for a hedge knight," she says. Then: "Get on a horse."' : s.patron === 'thorne' ? 'Lord Garrick waited for you at the north gate, roaring at his riders to hold. "Went back for your knight!" he shouts. "Mad. Mad as a Thorne. Mount up!"' : 'Isolde waited for you in the fisherman\'s boat, oars in her hands. "I almost left," she says. "I want you to know that I almost left." She didn\'t.'}`,
+    onEnter: s => { flag('edricAlive'); add('edric', 3); add('honor', 1); add(OB.patronRel(), -1); OB.chron('Saved Ser Edric Vane on the stair at Emberhold.'); },
+    choices: [{ t: 'Ride on', go: 'knighting' }]
+  });
+
+  S('stair_lost', {
+    chapter: 'V · The Feast of Embers', art: 'shield',
+    text: s => `The captain's blade opens your arm, and you go down on the stair. You'd be dead, except Edric steps over you.
+
+You don't remember much of what comes after: steel, shouting, and an old man holding a doorway as though he were twenty again. Then hands drag you away. When you look back he's still standing. That's the last you see of him.
+
+You wake on a cart under the stars with your arm bound. ${s.patron === 'halloran' ? 'Princess Maud is riding beside you.' : s.patron === 'thorne' ? 'Bram Thorne is driving.' : 'Isolde is holding the bandage.'}
+
+"He held," they tell you. "Long enough for all of us. He held."`,
+    onEnter: s => { flag('edricDead'); add('honor', 1); OB.chron('Ser Edric Vane died holding the stair at Emberhold, after you turned back for him.'); },
+    choices: [{ t: 'Ride on', go: 'knighting' }]
+  });
+
+  // ------------------------------------------------------------ Chapter VI
+  S('knighting', {
+    chapter: 'VI · Oathbound',
+    art: 'sword',
+    text: s => {
+      const where = {
+        halloran: `Three days later, in the walled manor at Goldfield, Princess Maud Halloran names herself regent for her brother. Prince Aurel doesn't argue. He hasn't been sober since the feast. Half the Ember Guard rode out with her, and Merrow's ships already lie in Bellford harbor.
+
+"Thorne killed my father," she says to her lords. "Everyone in that hall saw it. We'll take the Highmoors apart stone by stone." Then she calls your name.`,
+        thorne: `Three days later, in the black stone hall of Thornhold, Lord Garrick Thorne stands before his bannermen and the iron lords of Dunmore. Word has come that Princess Maud has named herself regent and called him a kingslayer before the realm.
+
+"I've killed men," Garrick says. "Never by poison and never in the dark. If the Hallorans want a war, I'll give them one in daylight." Then he calls your name.`,
+        corvane: `Three days later, in the drowned halls of Heronmere, Isolde's father dies of the fever that's been eating him all year. She becomes Lady of the Fenmarch with river mud still on her hem. Within the hour a rider comes from Owlspire. Magister Fenwick Ostry offers alliance, scholars and silver.
+
+"Halloran will blame Thorne, and Thorne will blame Halloran," Isolde says. "Let them bleed each other. We'll be the ones still standing." Then she calls your name.`
+      }[s.patron];
+      const blade = s.flags.edricAlive
+        ? `\n\nBut it isn't the ${s.patron === 'thorne' ? 'lord' : 'lady'} who draws the sword. Ser Edric Vane limps forward with his old blade in his hand. "Any knight may make a knight," he says. "That's the oldest law there is. Let me do this one thing right."\n\nYou kneel before your master in front of the whole hall.`
+        : `\n\nYou kneel on cold stone. You think of a painted-over shield and an old man on a narrow stair.`;
+      return where + blade + `\n\n"Every knight swears a vow," the ${s.flags.edricAlive ? 'old knight' : s.patron === 'thorne' ? 'lord' : 'lady'} says. "Speak yours."`;
+    },
+    choices: [
+      { t: 'The Vow of Mercy: to shield those who cannot shield themselves.', fx: s => { s.vow = 'mercy'; add('honor', 1); }, log: 'Swore the Vow of Mercy.', go: 'knighted' },
+      { t: 'The Vow of Glory: that your name will outlast the stones.', fx: s => { s.vow = 'glory'; add('renown', 2); }, log: 'Swore the Vow of Glory.', go: 'knighted' },
+      { t: 'The Vow of Truth: to find who killed the king, whatever it costs.', fx: s => { s.vow = 'truth'; add('wits', 1); }, log: 'Swore the Vow of Truth.', go: 'knighted' }
+    ]
+  });
+
+  S('knighted', {
+    chapter: 'VI · Oathbound',
+    art: 'crown',
+    text: s => {
+      const hold = {
+        halloran: { place: 'Kestrel Keep', where: 'on the Heartvale\'s western edge, where the fen meets the farmland', why: 'Your home village of Brackwater lies just past its walls, and the Corvanes have closed their gates to us. Beyond Brackwater lies Redmoor Tower, the Thornes\' southern fortress.', task: 'Take Redmoor Tower. Show the realm what happens to kingslayers.' },
+        thorne:   { place: 'Greystone', where: 'on the Highmoors\' southern slope, looking down on the fens', why: 'The Hallorans have garrisoned Kestrel Keep on the Heartvale border. From there they can strike the fens or the moors.', task: 'Take Kestrel Keep. Break the door to the Heartvale.' },
+        corvane:  { place: 'Brackwater', where: 'the fen village where you were born', why: 'Halloran and Thorne both have castles on its borders, and both will want it. Kestrel Keep is the Halloran door into the Fenmarch.', task: 'Hold Brackwater, and take Kestrel Keep before the Hallorans can use it.' }
+      }[s.patron];
+      s.flags.holdingName = hold.place;
+      return `"Rise, Ser ${s.name}."
+
+You stand up a knight.
+
+"A knight needs land and men, or they're only a sword with a name," your liege says. "I give you ${hold.place}, ${hold.where}. ${hold.why}"
+
+"${hold.task}"
+
+Outside, the war banners are going up all over Hallowmere.`;
+    },
+    onEnter: s => OB.chron(`Knighted and granted ${({ halloran: 'Kestrel Keep', thorne: 'Greystone', corvane: 'Brackwater' })[s.patron]} by ${OB.patronName()}.`),
+    choices: [{ t: 'Turn the page to Act II', go: 'act2_title' }]
+  });
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/story-act2.js */
+/* Oathbound — Act II: The Holding (opening).
+ * The knight becomes a lord. The story now runs alongside the war map: each
+ * season draws a story card, and how the year ends depends on the war. */
+(function (OB) {
+  'use strict';
+  const S = OB.S, add = OB.add, flag = OB.flag;
+
+  const TARGET = { halloran: 'Redmoor Tower', thorne: 'Kestrel Keep', corvane: 'Kestrel Keep' };
+
+  S('act2_title', {
+    chapter: 'Act II · The Holding',
+    art: 'tower',
+    checkpoint: true,
+    text: s => `ACT II
+
+A knight with a holding is a small lord, and a small lord in a war is a target.
+
+${s.flags.holdingName} is yours: its walls, its granary, its frightened farmers, and the handful of levies who stand to watch you ride in. ${s.flags.edricAlive ? 'Ser Edric rides beside you, stiff in the saddle, surveying the walls like a man pricing a horse.' : 'You ride in alone. Nobody is there to tell you what Edric would have done.'}
+
+From the gatehouse roof you can see half of Hallowmere. To the north are the Highmoors, red with Thorne banners. To the west lie the fens, grey with Corvane herons, and to the south the gold of the Heartvale. Above everything stands the black cone of the Crownfell, where nothing grows and no one goes.
+
+Your charge: take ${TARGET[s.patron]} and hold it before the second winter ends. A tower you can't keep is only a place where your men died.`,
+    choices: [{ t: 'Unroll the war map', go: 'campaign_help' }]
+  });
+
+  S('campaign_help', {
+    chapter: 'Act II · The Holding',
+    art: 'map',
+    noCount: true,
+    text: `How the war works:
+
+Each **season** you have a few **orders**. You can raise levies in a territory you hold (5 silver for 3 troops), fortify its walls (8 silver), march troops between your own lands, or attack a neighbouring enemy.
+
+Moving **your knight** is free once a season. Where your knight stands, your army fights harder, and you may challenge the enemy's champion to single combat before the battle.
+
+Every battle begins with a choice of tactic. **Charge** breaks a flank, **holding the line** breaks a charge, and a **flank** turns a held line.
+
+Land you leave lightly guarded will not stay yours. When you end the season, every rival house moves. Then silver comes in and a story card is drawn. The world doesn't wait for you.`,
+    choices: [{ t: 'To war', go: 'campaign' }]
+  });
+
+  S('campaign', { chapter: 'Act II · The Holding', type: 'campaign', noCount: true });
+
+  // ------------------------------------------------------------ the end of the year
+  const REVEAL = s => {
+    const clues = ['noticedOstry', 'ostryRing', 'ostryLetter', 'emberWell', 'clothDyedNew'].filter(k => s.flags[k]).length;
+    if (clues >= 3) return `Among the dead commander's things is a sealed letter. The wax is violet, stamped with an owl. The hand is Magister Fenwick Ostry's, and it is addressed to no one. It reads: *The six are already none. When the last oath breaks, the chains break with it. Keep the fires low until the mountain wakes.*
+
+You think of the rhyme. *While the six are one, the Wyrm will sleep.* Somebody poisoned a king to set six houses at each other's throats. They didn't do it for a throne. They did it to wake the thing beneath the Crownfell.`;
+    if (clues >= 1) return `Among the dead commander's things is a small violet vial, empty, that smells of hot iron. You've smelled that smell once before, in the great hall at Emberhold, as a king burned. Whatever this war is, it didn't start at the Thorne table.`;
+    return `Among the dead commander's things is a letter in a scholar's hand, half burned, full of Ostry court-cipher. You can't read it. You keep it anyway. Something about it makes your skin crawl.`;
+  };
+
+  S('act2_victory', {
+    chapter: 'Act II · The Holding', art: 'crown',
+    ending: 'victory',
+    text: s => `${TARGET[s.patron]} falls in the ${OB.Camp.seasonLabel(s.camp).split(',')[0].toLowerCase()}. Your banner goes up over its gate, and the farmers in the fields below look up to see whose it is this time.
+
+${s.patron === 'halloran' ? 'Princess Maud\'s letter arrives within the week. It\'s three lines long, and the last is: *My father would have made you a lord. I intend to do better.*' : s.patron === 'thorne' ? 'Lord Garrick rides down from Thornhold himself to see it. He walks the walls, then grips your shoulder hard enough to bruise. "Daylight," he says. "That\'s how it\'s done."' : 'Isolde writes in her own hand, which she does for no one. *I said we would be the ones still standing. I didn\'t say I\'d expected it to be you holding the door.*'}
+
+${REVEAL(s)}
+
+That night the ground shakes. Just once, like something enormous turning over in its sleep. In the morning, smoke is rising from the summit of the Crownfell for the first time in three hundred years.`,
+    onEnter: s => { add('renown', 3); OB.chron(`Took ${TARGET[s.patron]} for ${OB.patronName()}.`); OB.chron('Saw smoke rise from the Crownfell.'); },
+    choices: [{ t: 'Close the chronicle\'s first volume', go: 'volume_end' }]
+  });
+
+  S('act2_stalemate', {
+    chapter: 'Act II · The Holding', art: 'tower',
+    ending: 'stalemate',
+    text: s => `The second winter closes the roads with snow, and ${TARGET[s.patron]} still flies its old banner. The war has bled every house and decided nothing.
+
+${OB.patronName()} sends word: *Hold what you have. Spring will come.* It isn't a rebuke. It isn't praise either.
+
+${s.flags.ostryRing || s.flags.ostryLetter ? 'You turn the violet owl-seal over in your fingers by the fire and think about who has gained from this war. The answer keeps coming back the same, and it isn\'t any house with an army in the field.' : 'By the fire you think about the burning king, and about who has actually gained from a war that nobody is winning.'}
+
+On the longest night of the year, the ground shakes. In the morning there's smoke over the Crownfell.`,
+    onEnter: s => OB.chron(`Held ${s.flags.holdingName} through two winters of war.`),
+    choices: [{ t: 'Close the chronicle\'s first volume', go: 'volume_end' }]
+  });
+
+  S('act2_fallen', {
+    chapter: 'Act II · The Holding', art: 'flame',
+    ending: 'fallen',
+    text: s => `Your last wall falls in the night. You get out through a sally port with a handful of loyal men and the clothes you're wearing. Behind you, ${s.flags.holdingName} burns.
+
+A knight without land is a sword with a name. You're that again now, the way Edric was. ${s.flags.edricAlive ? 'Edric, limping beside you in the dark, says only: "I\'ve been here. It isn\'t the end. It only feels like it."' : 'You can almost hear Edric: *Unhorsed is not beaten. Get your sword.*'}
+
+From the hills you watch the smoke. Not just from your holding, but from the summit of the Crownfell, for the first time in three hundred years.`,
+    onEnter: s => OB.chron(`Lost ${s.flags.holdingName} and fled into the hills.`),
+    choices: [
+      { t: 'Return to the start of Act II and try again', go: '__checkpoint' },
+      { t: 'Close the chronicle\'s first volume', go: 'volume_end' }
+    ]
+  });
+
+  S('volume_end', { chapter: 'End of Volume I', type: 'end', noCount: true });
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/events.js */
+/* Oathbound — story cards for the war seasons.
+ * One is drawn at the start of each season after the first. Each choice
+ * returns the text shown as its result. Cards can unlock clues that change
+ * how the year ends. */
+(function (OB) {
+  'use strict';
+  const add = OB.add, flag = OB.flag;
+  const M = OB.MAP;
+
+  const myLands = s => OB.Camp.owned(s.camp, 'player');
+  const addTroops = (s, n, where) => {
+    const c = s.camp; const id = where || c.knight || myLands(s)[0];
+    if (id && c.owner[id] === 'player') { c.troops[id] = Math.max(1, c.troops[id] + n); OB.toast('troops', n); }
+  };
+  const ostryClue = s => ['noticedOstry', 'ostryRing', 'ostryLetter', 'emberWell', 'clothDyedNew'].filter(k => s.flags[k]).length;
+
+  OB.EVENTS = [
+    {
+      id: 'refugees', title: 'Smoke on the Road', art: 'road',
+      text: s => `Forty people come up the road at dawn: farmers, children, an old priest pushing a handcart. Their village was burned by soldiers in colors nobody could agree on. They ask for shelter behind your walls through the season.`,
+      choices: [
+        { t: 'Open the gates.', hint: 'Honor +1 · Silver −4 · a few volunteers', req: s => s.gold >= 4,
+          fx: s => { add('gold', -4); add('honor', 1); addTroops(s, 2); return 'They fill every barn and stable. By the end of the season six of the young men have asked to carry spears for you.'; } },
+        { t: 'Send them on to your liege.', hint: 'Your liege',
+          fx: s => { add(OB.patronRel(), 1); return `${OB.patronName()} takes them in, and remembers that you sent them.`; } },
+        { t: 'Turn them away. You can\'t feed them.', hint: 'Honor −1',
+          fx: s => { add('honor', -1); return 'They go on down the road. The priest looks back once. You don\'t look away, though you want to.'; } }
+      ]
+    },
+    {
+      id: 'lanterns', title: 'The Grey Lanterns', art: 'sword',
+      text: s => `A sellsword company rides in under a banner of a grey lantern: thirty hard men and women with good horses and bad manners. Their captain, a one-eyed woman named Hesk, offers you a season's service for twelve silver.`,
+      choices: [
+        { t: 'Pay her price.', hint: 'Silver −12 · Troops +5', req: s => s.gold >= 12,
+          fx: s => { add('gold', -12); addTroops(s, 5); return 'Hesk bites the coin, grins, and the Grey Lanterns make camp in your yard.'; } },
+        { t: 'Haggle.', hint: 'Wits check', check: { stat: 'wits', dc: 3 }, req: s => s.gold >= 6,
+          pass: s => { add('gold', -6); addTroops(s, 5); return '"You\'re a cheap bastard, knight," Hesk says admiringly, and takes six.'; },
+          fail: s => { return 'Hesk laughs in your face and rides on to sell her swords to someone who\'ll pay.'; } },
+        { t: 'Send them away.', fx: s => 'The Grey Lanterns ride on. You hope they don\'t ride to your enemy.' }
+      ]
+    },
+    {
+      id: 'festival', title: 'The Harvest Fire', art: 'fire',
+      text: s => `Your steward reminds you that it's the season of the Harvest Fire, when the lord of a holding lights a bonfire and feeds the village. Many lords have skipped it this year. There's a war on.`,
+      choices: [
+        { t: 'Light the fire and open the larders.', hint: 'Silver −5 · Renown +1 · Troops +1', req: s => s.gold >= 5,
+          fx: s => { add('gold', -5); add('renown', 1); addTroops(s, 1); return 'The fire burns all night. They\'re singing a song about you in the village by morning. It\'s terrible, and you love it.'; } },
+        { t: 'Not this year.', fx: s => 'The village is quiet that night. Nobody complains, at least not where you can hear it.' }
+      ]
+    },
+    {
+      id: 'hedge', title: 'A Knight at the Gate', art: 'shield',
+      text: s => `A hedge knight rides up to your gate: young, threadbare, a shield painted over so many times nobody could say what was on it. He kneels in the mud and asks to swear his sword to you.${s.flags.edricAlive ? '\n\nEdric watches from the wall with an expression you can\'t read.' : '\n\nFor a moment you can\'t speak.'}`,
+      choices: [
+        { t: 'Take his oath.', hint: 'Troops +2 · Honor +1', fx: s => { addTroops(s, 2); add('honor', 1); flag('swornHedge'); return s.flags.edricAlive ? '"Treat him better than I treated you," Edric says later. "You treated me fine," you tell him. "Then treat him the same."' : 'His name is Ser Corin. He sleeps in the stable his first night, because he\'s used to it.'; } },
+        { t: 'Give him silver and send him on.', hint: 'Silver −3', req: s => s.gold >= 3, fx: s => { add('gold', -3); return 'He thanks you, and rides on to find someone who needs him.'; } }
+      ]
+    },
+    {
+      id: 'well', title: 'The Glowing Well', art: 'flame',
+      req: s => !s.flags.emberWell,
+      text: s => `A farmer begs an audience. In his village the well has begun to glow at night, a deep forge-orange. A wandering preacher has come to the village saying the old fire is waking and that those who drink will be "kindled."
+
+Three people have drunk. One of them lit a hayrick with a word.`,
+      choices: [
+        { t: 'Ride out and question the preacher.', hint: 'Wits check · clue', check: { stat: 'wits', dc: 3 },
+          pass: s => { flag('emberWell'); add('wits', 1); return 'The preacher breaks under questioning. He was paid in violet-wrapped silver by "a scholar from the east" to spread the word. Before you can learn more, he goes to ash in his chair, from the inside, the way the king did.'; },
+          fail: s => { flag('emberWell'); return 'By the time you arrive the preacher is gone. All he left behind is a violet ribbon caught on a nail by the well.'; } },
+        { t: 'Seal the well and burn the preacher\'s tent.', hint: 'Renown +1 · Honor −1',
+          fx: s => { add('renown', 1); add('honor', -1); return 'The well is filled with stones. The village is afraid of you now, which is a kind of peace.'; } },
+        { t: 'Leave it. Stories are cheaper than soldiers.', fx: s => 'You have a war to fight. Later you\'ll remember that you had the chance.' }
+      ]
+    },
+    {
+      id: 'assassin', title: 'The Owl in the Dark', art: 'owl',
+      req: s => s.camp.season >= 3 && !s.flags.ostryRing,
+      text: s => `You wake in the dark because the floorboard by your door has stopped creaking. Someone is standing in your bedchamber, quite still, with something thin and bright in their hand.`,
+      choices: [
+        { t: 'Fight.', duel: 'assassin',
+          win: s => { flag('ostryRing'); add('renown', 1); return 'The assassin dies on your floor. On their finger is a silver ring set with a tiny violet owl. Ostry. You keep the ring.'; },
+          lose: s => { s.camp.knightWounded = 2; flag('ostryRing'); return 'The blade opens your side before your guards burst in. The assassin goes out the window and leaves only a ring behind, silver with a violet owl. You won\'t lead from the front for a while.'; } },
+        { t: 'Shout for the guard.', hint: 'Guard check', check: { stat: 'guard', dc: 3 },
+          pass: s => 'Your guards are fast. The intruder goes out the window and is gone into the night.',
+          fail: s => { s.camp.knightWounded = 1; return 'The guards are slow. You take a cut across the arm before the intruder slips away into the dark.'; } }
+      ]
+    },
+    {
+      id: 'aid', title: 'A Summons', art: 'bell',
+      text: s => `A rider in your liege's colors brings a sealed order. ${OB.patronName()} needs men for the main host and asks you to send three of your levies.`,
+      choices: [
+        { t: 'Send them.', hint: 'Troops −3 · Renown +1 · your liege', req: s => s.camp.troops[s.camp.knight || myLands(s)[0]] > 4,
+          fx: s => { addTroops(s, -3); add('renown', 1); add(OB.patronRel(), 1); return 'Your men march off under your banner, and your liege\'s host is stronger for it.'; } },
+        { t: 'Write back that you can\'t spare them.', hint: 'Your liege −1',
+          fx: s => { add(OB.patronRel(), -1); return 'Your letter is answered with silence, which is its own kind of answer.'; } }
+      ]
+    },
+    {
+      id: 'rats', title: 'Rats in the Granary', art: 'tower',
+      text: s => `Your steward brings bad news with a dead rat in a sack. The granary is infested. Half the winter grain will be gone by midseason.`,
+      choices: [
+        { t: 'Pay a ratcatcher and buy fresh grain.', hint: 'Silver −4', req: s => s.gold >= 4, fx: s => { add('gold', -4); return 'The ratcatcher is a terrifying old woman with nine dogs. The granary is clean within the week.'; } },
+        { t: 'Make do.', hint: 'Troops −2', fx: s => { addTroops(s, -2); return 'The levies go hungry, and a few go home.'; } }
+      ]
+    },
+    {
+      id: 'merrow', title: 'A Merrow Factor', art: 'cup',
+      text: s => `A soft-spoken factor from House Merrow arrives with ledgers instead of soldiers. The Saltreach, he says, will lend any lord fifteen silver against the next harvest. On generous terms.`,
+      choices: [
+        { t: 'Take the loan.', hint: 'Silver +15 · a debt', fx: s => { add('gold', 15); flag('merrowDebt'); return 'The factor bows, and writes your name in a very large book.'; } },
+        { t: 'Decline. Debts outlive wars.', hint: 'Wits', fx: s => 'The factor smiles as if you\'ve said something clever, and moves on to the next lord.' }
+      ]
+    },
+    {
+      id: 'omen', title: 'Smoke over the Crownfell', art: 'wyrm',
+      req: s => s.camp.season >= 4,
+      text: s => `Every soldier in your holding stops to stare at the black mountain at the island's heart. For one hour at noon, a thin thread of smoke rises from its summit and then fades.${s.flags.wyrmRhyme ? '\n\n*While the six are one, the Wyrm will sleep.* The six have not been one for a year.' : ''}`,
+      choices: [
+        { t: 'Ride to the mountain\'s foot and look.', hint: 'Wits check · lore', check: { stat: 'wits', dc: 2 },
+          pass: s => { flag('sawChains'); return 'At the foot of the Crownfell the rock is warm to the touch. In a cleft you find a great iron link as long as a horse, half buried, glowing faintly. One of the chains. It\'s cracked.'; },
+          fail: s => 'The mountain\'s foot is just stone and scrub and silence. Your horse refuses to go any closer, and you can\'t blame it.' },
+        { t: 'Order the men back to work.', fx: s => 'They go back to work, but they keep looking up all season.' }
+      ]
+    },
+    {
+      id: 'bram', title: 'A Flag of Parley', art: 'bramble',
+      req: s => s.patron !== 'thorne' && !s.flags.bramMet,
+      text: s => `A rider under a white flag waits at the edge of bowshot. When he takes off his helm you know him: Bram Thorne, knighted now and wearing Thorne red.${s.rel.bram >= 2 ? '\n\n"I came to warn you," he says quietly. "My uncle\'s marshals mean to hit your weakest wall before winter. Don\'t ask me why I\'m telling you."' : '\n\n"Fen mud," he calls up. "Come down and fight me. Just us. Let\'s settle the score from Emberhold."'}`,
+      choices: s => s.rel.bram >= 2 ? [
+        { t: 'Thank him, and ask what he knows of the king\'s death.', fx: s => { flag('bramMet'); flag('clothDyedNew'); add('bram', 1); return '"It wasn\'t us," Bram says. "My uncle\'s a brute, but he\'s not a poisoner. Ask who was serving the king\'s cup that night. It wasn\'t a Thorne." He rides away before you can ask more.'; } }
+      ] : [
+        { t: 'Ride down and fight him.', duel: 'bram2',
+          win: s => { flag('bramMet'); add('renown', 2); add('bram', 1); return 'Bram yields in the mud, laughing through a split lip. "Twice," he says. "Damn you, twice." He rides off with his honor intact and yours a little brighter.'; },
+          lose: s => { flag('bramMet'); add('bram', 1); return '"Even," Bram says, helping you up. "One each. We\'ll have to do it again sometime." He sounds pleased.'; } },
+        { t: 'Refuse. You have an army to run.', fx: s => { flag('bramMet'); return 'Bram shouts something rude about fen mud and rides away.'; } }
+      ]
+    },
+    // ---- liege-specific cards
+    {
+      id: 'maud_lord', title: 'The Regent\'s Order', art: 'bell',
+      req: s => s.patron === 'halloran',
+      text: s => `Princess Maud writes: a Heartvale lord named Osbert Fallow has refused to send his levies. *Bring him to heel,* she writes. *Burn his barns if you must. I'll not have the realm watch me be refused.*`,
+      choices: [
+        { t: 'Burn his barns.', hint: 'Troops +3 · Honor −2 · Princess Maud +1', fx: s => { addTroops(s, 3); add('honor', -2); add('maud', 1); return 'Fallow sends his levies the next morning, under your eyes, with smoke behind them.'; } },
+        { t: 'Go and talk to him.', hint: 'Wits check', check: { stat: 'wits', dc: 3 },
+          pass: s => { addTroops(s, 3); add('honor', 1); return 'Fallow is frightened, not disloyal. His sons are in Ostry\'s debt and Ostry told him to keep his men home. He sends them to you instead, and gives you the letter.'; },
+          fail: s => { add('maud', -1); return 'Fallow bars his gates. Maud is not pleased with you.'; } }
+      ]
+    },
+    {
+      id: 'garrick_village', title: 'Thorne Justice', art: 'bramble',
+      req: s => s.patron === 'thorne',
+      text: s => `Lord Garrick's marshal brings an order: a fen village sheltered Halloran scouts. *Burn it,* the order reads, *so the next village thinks twice.*${s.flags.knowsEdricPast ? '\n\nYou think of Ashford.' : ''}`,
+      choices: [
+        { t: 'Obey.', hint: 'Renown +1 · Honor −3 · Lord Garrick +1', fx: s => { add('renown', 1); add('honor', -3); add('garrick', 1); flag('burnedVillage'); return 'The smoke can be seen from Thornhold. Lord Garrick sends you a cask of wine. You don\'t drink it.'; } },
+        { t: 'Refuse to his face.', hint: 'Honor +2 · Lord Garrick −1', fx: s => { add('honor', 2); add('garrick', -1); flag('refusedGarrick'); return s.flags.garrickKnows ? 'Garrick reads your letter twice, then laughs. "My blood," he says to his marshal. "Mine, damn it." The village stands.' : 'Garrick roars for an hour, then lets the matter drop. The village stands.'; } }
+      ]
+    },
+    {
+      id: 'isolde_letter', title: 'A Letter for Owlspire', art: 'heron',
+      req: s => s.patron === 'corvane',
+      text: s => `Isolde sends a sealed letter by river-boat. She wants you to carry it to Magister Fenwick Ostry's envoy, who is waiting at the border under a flag of truce. *Deliver it unread,* she writes. *I trust you.*`,
+      choices: [
+        { t: 'Deliver it unread.', hint: 'Lady Isolde +1', fx: s => { add('isolde', 1); return 'The Ostry envoy takes the letter with ink-stained fingers and smiles too long. You ride home feeling as though you have done something wrong and right at the same time.'; } },
+        { t: 'Lift the seal with a hot knife and read it first.', hint: 'Wits check · clue', check: { stat: 'wits', dc: 3 },
+          pass: s => { flag('ostryLetter'); return 'Isolde has written: *I know what you did at the feast. I can prove it. Keep your fire away from my fens and I will keep your secret until the war is done.* So Isolde knows who killed the king, and she\'s bargaining with it.'; },
+          fail: s => { flag('ostryLetter'); add('isolde', -1); return 'The seal cracks in half. You read the letter anyway. It mentions "the feast" and "proof", and then you have to explain the broken seal. Isolde\'s reply is very cold.'; } }
+      ]
+    }
+  ];
+
+  OB.drawEvent = function (s) {
+    const c = s.camp;
+    const pool = OB.EVENTS.filter(e => !c.eventsSeen.includes(e.id) && (!e.req || e.req(s)));
+    if (!pool.length) return null;
+    const personal = pool.filter(e => ['maud_lord', 'garrick_village', 'isolde_letter', 'assassin', 'well', 'bram', 'omen'].includes(e.id));
+    const e = personal.length && Math.random() < 0.55 ? OB.pick(personal) : OB.pick(pool);
+    c.eventsSeen.push(e.id);
+    if (!OB.meta.seen['event:' + e.id]) OB.meta.seen['event:' + e.id] = true;
+    return e.id;
+  };
+
+  OB.eventById = id => OB.EVENTS.find(e => e.id === id);
+  OB.eventChoices = (e, s) => (typeof e.choices === 'function' ? e.choices(s) : e.choices).map((c, i) => Object.assign({ idx: i }, c));
+  OB.ostryClues = ostryClue;
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/ui.js */
+/* Oathbound — the page. Renders story pages, duels, the joust, the war map,
+ * and the chronicle. Plain DOM, no framework. */
+(function (OB) {
+  'use strict';
+  const M = OB.MAP;
+  let $app, $top;
+  let flash = null;                 // one-shot banner for the next page (check results)
+  const ui = { sel: null, modal: null };
+
+  // ---------------------------------------------------------------- helpers
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  function inline(s) {
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+  }
+  function prose(text, dropCap = true) {
+    const paras = String(text).trim().split(/\n\s*\n/);
+    return paras.map((p, i) => {
+      const t = p.trim();
+      if (/^ACT [IVX]+$/.test(t)) return `<p class="act-head">${esc(t)}</p>`;
+      let html = inline(t).replace(/\n/g, '<br>');
+      if (i === 0 && dropCap) {
+        html = html.replace(/^((?:&quot;|<em>|[“'‘])*)([A-Za-z])/, (m, pre, ch) => `${pre}<span class="initial">${ch}</span>`);
+        return `<p class="first">${html}</p>`;
+      }
+      return `<p>${html}</p>`;
+    }).join('');
+  }
+  const S = () => OB.state;
+  const pct = x => Math.round(x * 100) + '%';
+  const statLabel = k => OB.STAT_NAMES[k] || ({ renown: 'Renown' })[k] || k;
+  function scrollTop() { try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); } }
+
+  function knightTitle() {
+    const s = S();
+    const knighted = ['knighted', 'act2_title', 'campaign_help', 'campaign', 'act2_victory', 'act2_stalemate', 'act2_fallen', 'volume_end'].includes(s.scene) || s.camp;
+    return (knighted ? 'Ser ' : '') + s.name;
+  }
+
+  // ---------------------------------------------------------------- toasts
+  function flushToasts() {
+    const box = document.getElementById('toasts');
+    if (!box) return;
+    OB.pendingToasts.splice(0).forEach((t, i) => {
+      const el = document.createElement('div');
+      el.className = 'toast ' + (t.n > 0 ? 'up' : 'down');
+      el.textContent = t.rel
+        ? `${t.label} ${t.n > 0 ? 'thinks better of you' : 'thinks less of you'}`
+        : `${t.label} ${t.n > 0 ? '+' : '−'}${Math.abs(t.n)}`;
+      el.style.animationDelay = (i * 120) + 'ms';
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3200 + i * 120);
+    });
+  }
+
+  // ---------------------------------------------------------------- top bar
+  function renderTop(show) {
+    $top.hidden = !show;
+    if (!show) return;
+    const s = S();
+    $top.innerHTML = `
+      <button class="tb-mark" id="tb-menu" aria-label="Menu">Oathbound</button>
+      <div class="tb-right">
+        <button class="tb-btn" id="tb-sheet">${esc(knightTitle())}</button>
+        <button class="tb-btn" id="tb-chron">Chronicle</button>
+      </div>`;
+    $top.querySelector('#tb-menu').onclick = () => openOverlay('menu');
+    $top.querySelector('#tb-sheet').onclick = () => openOverlay('sheet');
+    $top.querySelector('#tb-chron').onclick = () => openOverlay('chronicle');
+  }
+
+  // ---------------------------------------------------------------- routing
+  OB.go = function (id) {
+    if (id === '__checkpoint') {
+      if (OB.loadCheckpoint()) { ui.sel = null; render(); return; }
+      id = 'act2_title';
+    }
+    OB.enter(id);
+    ui.sel = null;
+    render();
+    scrollTop();
+  };
+
+  function render() {
+    const s = S();
+    const scene = OB.SCENES[s.scene];
+    if (!scene) { renderTitle(); return; }
+    renderTop(true);
+    const type = scene.type || 'page';
+    if (type === 'name') renderName(scene);
+    else if (type === 'duel') renderDuelScene(scene);
+    else if (type === 'joust') renderJoustScene(scene);
+    else if (type === 'campaign') renderCampaign();
+    else if (type === 'end') renderEnd();
+    else renderPage(scene);
+    flushToasts();
+  }
+  OB.render = render;
+
+  // ---------------------------------------------------------------- title
+  function renderTitle() {
+    renderTop(false);
+    const hasSave = OB.hasSave();
+    const total = totalPages(), seen = seenPages();
+    $app.innerHTML = `
+      <section class="title-leaf">
+        <div class="title-map">${mapSVG(null, { mini: true })}</div>
+        <div class="title-words">
+          <p class="eyebrow">A chronicle of the isle of Hallowmere</p>
+          <h1 class="wordmark"><span class="initial big">O</span>athbound</h1>
+          <p class="tagline">Rise from a squire to a knight, and a knight to a lord. Then decide who rules the island, if anyone survives what sleeps beneath it.</p>
+          <div class="title-actions">
+            ${hasSave ? '<button class="btn primary" id="t-continue">Continue the chronicle</button>' : ''}
+            <button class="btn ${hasSave ? '' : 'primary'}" id="t-new">${hasSave ? 'Begin a new chronicle' : 'Begin the chronicle'}</button>
+            ${OB.meta.runs > 0 ? '<button class="btn ghost" id="t-book">The Book of Chronicles</button>' : ''}
+          </div>
+          <div id="t-confirm"></div>
+          ${OB.meta.runs > 0 ? `<p class="title-progress">${seen} of ${total} pages illuminated across all your chronicles · ${Object.keys(OB.meta.endings).length} of 3 endings to Volume I found</p>` : '<p class="title-progress">Volume I: Acts I and II · about 1 to 2 hours · your choices change the story</p>'}
+        </div>
+      </section>`;
+    const c = $app.querySelector('#t-continue');
+    if (c) c.onclick = () => { OB.load(); render(); scrollTop(); };
+    $app.querySelector('#t-new').onclick = () => {
+      if (!hasSave) return newGame();
+      $app.querySelector('#t-confirm').innerHTML = `
+        <div class="confirm"><p>Begin again? Your current chronicle will be closed. Everything you've discovered in the Book of Chronicles is kept.</p>
+        <div class="row"><button class="btn primary" id="t-yes">Begin anew</button><button class="btn ghost" id="t-no">Keep playing</button></div></div>`;
+      $app.querySelector('#t-yes').onclick = newGame;
+      $app.querySelector('#t-no').onclick = () => { $app.querySelector('#t-confirm').innerHTML = ''; };
+    };
+    const b = $app.querySelector('#t-book');
+    if (b) b.onclick = () => openOverlay('chronicle', { bookOnly: true });
+  }
+
+  function newGame() {
+    OB.wipeSave();
+    OB.state = OB.newState();
+    OB.meta.runs++;
+    OB.state.run = OB.meta.runs;
+    OB.saveMeta();
+    OB.go('prologue');
+  }
+
+  // ---------------------------------------------------------------- story page
+  function renderPage(scene) {
+    const s = S();
+    const text = OB.text(scene.text);
+    const choices = OB.visibleChoices(scene);
+    const banner = flash; flash = null;
+    $app.innerHTML = `
+      <article class="leaf" aria-live="polite">
+        <header class="folio"><span>${esc(scene.chapter || '')}</span></header>
+        ${banner ? `<p class="check-banner ${banner.ok ? 'ok' : 'no'}">${esc(banner.text)}</p>` : ''}
+        <div class="miniature">${OB.glyph(scene.art)}</div>
+        <div class="prose">${prose(text)}</div>
+        <ol class="choices">${choices.map(c => choiceHTML(scene, c)).join('')}</ol>
+      </article>`;
+    $app.querySelectorAll('.choice').forEach(btn => {
+      btn.onclick = () => {
+        const c = choices.find(x => String(x.idx) === btn.dataset.i);
+        if (!c || c.disabled) return;
+        const before = c.check ? OB.chance(c.check) : null;
+        const next = OB.choose(scene, c);
+        if (c.check) {
+          const ok = S().last.ok;
+          flash = { ok, text: `${statLabel(c.check.stat)} check (${pct(before)}): ${ok ? 'success' : 'it goes against you'}` };
+        }
+        OB.go(next);
+      };
+    });
+  }
+
+  function choiceHTML(scene, c) {
+    const s = S();
+    const label = OB.text(c.t);
+    const meta = [];
+    if (c.hint) meta.push(esc(c.hint));
+    if (c.check) meta.push(`${statLabel(c.check.stat)} check · ${pct(OB.chance(c.check))}`);
+    const pk = OB.meta.picks[OB.choiceKey(scene, c)];
+    const known = pk && pk < (s.run || 1);
+    const disabled = c.disabled ? OB.text(c.disabled) : null;
+    return `<li><button class="choice${known ? ' known' : ''}" data-i="${c.idx}" ${disabled ? 'disabled aria-disabled="true"' : ''}>
+      <span class="pil" aria-hidden="true">¶</span>
+      <span class="ct">${inline(label)}</span>
+      ${meta.length || disabled || known ? `<span class="cmeta">${disabled ? `<b>${esc(disabled)}</b> · ` : ''}${meta.join(' · ')}${known ? `${meta.length ? ' · ' : ''}<span class="gilt">✦ a path you have walked before</span>` : ''}</span>` : ''}
+    </button></li>`;
+  }
+
+  // ---------------------------------------------------------------- naming
+  function renderName(scene) {
+    const s = S();
+    $app.innerHTML = `
+      <article class="leaf">
+        <header class="folio"><span>${esc(scene.chapter)}</span></header>
+        <div class="miniature">${OB.glyph(scene.art)}</div>
+        <div class="prose">${prose(OB.text(scene.text))}</div>
+        <form class="name-form" id="name-form" autocomplete="off">
+          <label for="name-input" class="eyebrow">Your name</label>
+          <input id="name-input" maxlength="18" value="${esc(s.name)}" spellcheck="false">
+          <button class="btn primary" type="submit">Write it in the chronicle</button>
+        </form>
+      </article>`;
+    const input = $app.querySelector('#name-input');
+    input.focus({ preventScroll: true }); input.select();
+    $app.querySelector('#name-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = input.value.replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 18);
+      S().name = v ? v[0].toUpperCase() + v.slice(1) : 'Wren';
+      OB.go(scene.go);
+    });
+  }
+
+  // ---------------------------------------------------------------- duel
+  function renderDuelScene(scene) {
+    const foe = typeof scene.foe === 'function' ? scene.foe(S()) : scene.foe;
+    runDuel($app, foe, { tutorial: scene.tutorial, chapter: scene.chapter }, won => {
+      S().last = { kind: 'duel', won };
+      OB.go(won ? scene.win : scene.lose);
+    });
+  }
+
+  function bar(cur, max, cls) {
+    let out = '';
+    for (let i = 0; i < max; i++) out += `<i class="${i < cur ? 'on' : ''}"></i>`;
+    return `<span class="bar ${cls}" role="img" aria-label="${cur} of ${max}">${out}</span>`;
+  }
+
+  // Generic duel driver. host: element to render into. done(won) is called once.
+  function runDuel(host, foeId, opts, done) {
+    const d = OB.Duel.create(foeId, opts);
+    if (opts.foeName) d.foe.name = opts.foeName;
+    const teach = opts.tutorial || !OB.meta.duelTaught;
+    function draw() {
+      const s = S();
+      host.innerHTML = `
+        <section class="leaf duel">
+          <header class="folio"><span>${esc(opts.chapter || 'Single combat')}</span></header>
+          <h2 class="duel-title">${esc(knightTitle())} <em>against</em> ${esc(d.foe.name)}</h2>
+          ${teach && !d.over ? `<div class="lesson"><p><b>Strike</b> beats a feint. <b>Guard</b> beats a strike. <b>Feint</b> beats a guard.</p>
+            <p>Striking costs stamina (the gilt marks), and guarding wins it back. Before each exchange your foe shows a <i>tell</i>. Your Wits decide how often the tell is true.</p></div>` : ''}
+          <div class="combatants">
+            <div class="fighter you"><span class="fname">${esc(knightTitle())}</span>${bar(d.you.hp, d.you.max, 'hp')}<span class="fnum">${d.you.hp} / ${d.you.max} · stamina</span>${bar(d.you.sta, 3, 'sta')}</div>
+            <div class="fighter them"><span class="fname">${esc(d.foe.name)}</span>${bar(d.them.hp, d.them.max, 'hp')}<span class="fnum">${d.them.hp} / ${d.them.max} · stamina</span>${bar(d.them.sta, 3, 'sta')}</div>
+          </div>
+          ${d.over ? `
+            <div class="duel-result ${d.won ? 'ok' : 'no'}">
+              <p class="act-head small">${d.won ? 'Victory' : 'Defeat'}</p>
+              <p>${d.won ? `${esc(d.foe.name)} is down.` : 'You are down.'}</p>
+              <button class="btn primary" id="duel-done">Continue</button>
+            </div>` : `
+            <p class="tell"><span class="eyebrow">Exchange ${d.round}</span><br><em>${esc(d.tell)}</em><br><span class="read">${OB.Duel.readLabel()}</span></p>
+            <div class="moves">
+              ${['strike', 'guard', 'feint'].map(m => `
+                <button class="move" data-m="${m}" ${m === 'strike' && d.you.sta === 0 ? 'disabled' : ''}>
+                  <span class="mname">${OB.Duel.MOVES[m].name}</span>
+                  <span class="mnote">${m === 'strike' && d.you.sta === 0 ? 'No stamina. Guard to recover.' : OB.Duel.MOVES[m].note}</span>
+                </button>`).join('')}
+            </div>`}
+          <ol class="exlog">${d.log.slice(0, 4).map(l => `<li><span class="eyebrow">${l.r}</span> ${esc(l.line)}</li>`).join('')}</ol>
+        </section>`;
+      host.querySelectorAll('.move').forEach(b => b.onclick = () => { OB.Duel.exchange(d, b.dataset.m); draw(); });
+      const fin = host.querySelector('#duel-done');
+      if (fin) fin.onclick = () => { OB.meta.duelTaught = true; OB.saveMeta(); done(d.won); };
+    }
+    draw();
+    scrollTop();
+  }
+
+  // ---------------------------------------------------------------- joust
+  function renderJoustScene(scene) {
+    const j = OB.Joust.create(scene.foe);
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let aim = null, last = null, anim = null;
+    function draw(phase) {
+      const z = aim ? OB.Joust.zone(aim) : null;
+      $app.innerHTML = `
+        <section class="leaf joust">
+          <header class="folio"><span>${esc(scene.chapter)}</span></header>
+          <h2 class="duel-title">The squires' lists <em>against</em> ${esc(j.foe.name)}</h2>
+          <p class="score"><span>${esc(S().name)} <b>${j.you}</b></span><span class="eyebrow">Pass ${Math.min(j.pass, 3)} of 3</span><span><b>${j.them}</b> ${esc(j.foe.he)}</span></p>
+          ${!OB.meta.joustTaught ? `<div class="lesson"><p>Choose your aim, then <b>lower your lance</b> as the marker crosses the gilded mark. The shield is a wide mark worth 1. The helm is narrow and worth 2, and a perfect helm strike unhorses your foe. Horsemanship widens the mark.</p></div>` : ''}
+          <div class="lane">
+            <div class="track" id="track">
+              ${z ? `<span class="zone" style="left:${z.from * 100}%;width:${z.width * 100}%"></span><span class="zone-core" style="left:${(z.center - z.width * 0.22) * 100}%;width:${z.width * 44}%"></span>` : ''}
+              <span class="marker" id="marker"></span>
+            </div>
+          </div>
+          ${last ? `<p class="pass-report">${esc(OB.Joust.describe(last, j.foe))}</p>` : ''}
+          <div class="joust-actions" id="jact"></div>
+        </section>`;
+      const act = $app.querySelector('#jact');
+      if (j.over) {
+        act.innerHTML = `<div class="duel-result ${j.won ? 'ok' : 'no'}"><p class="act-head small">${j.won ? 'Victory' : 'Defeat'}</p><button class="btn primary" id="j-done">Continue</button></div>`;
+        act.querySelector('#j-done').onclick = () => { OB.meta.joustTaught = true; OB.saveMeta(); S().last = { kind: 'joust', won: j.won }; OB.go(j.won ? scene.win : scene.lose); };
+        return;
+      }
+      if (phase === 'aim') {
+        act.innerHTML = `
+          <p class="eyebrow">Choose your aim</p>
+          <div class="moves two">
+            <button class="move" data-a="shield"><span class="mname">The shield</span><span class="mnote">Wide mark · 1 point</span></button>
+            <button class="move" data-a="helm"><span class="mname">The helm</span><span class="mnote">Narrow mark · 2 points · can unhorse</span></button>
+          </div>`;
+        act.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { aim = b.dataset.a; draw('ready'); });
+      } else if (phase === 'ready') {
+        act.innerHTML = `<button class="btn primary wide" id="j-go">Spur the horse</button>`;
+        act.querySelector('#j-go').onclick = () => charge();
+      }
+    }
+    function charge() {
+      const act = $app.querySelector('#jact');
+      act.innerHTML = `<button class="btn primary wide lance-btn" id="j-lance">Lower your lance</button>`;
+      const marker = $app.querySelector('#marker');
+      const T = reduce ? 2200 : (1700 - OB.stat('horse') * 40);
+      const t0 = performance.now();
+      let pos = 0, done = false;
+      function frame(now) {
+        if (done) return;
+        const t = Math.min(1, (now - t0) / T);
+        pos = Math.pow(t, 1.5);
+        marker.style.left = (pos * 100) + '%';
+        if (t >= 1) { finish(null); return; }
+        anim = requestAnimationFrame(frame);
+      }
+      function finish(at) {
+        if (done) return; done = true;
+        cancelAnimationFrame(anim);
+        document.removeEventListener('keydown', onKey);
+        last = OB.Joust.resolve(j, aim, at);
+        aim = null;
+        draw(j.over ? 'over' : 'aim');
+      }
+      function onKey(e) { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); finish(pos); } }
+      document.addEventListener('keydown', onKey);
+      act.querySelector('#j-lance').onclick = () => finish(pos);
+      anim = requestAnimationFrame(frame);
+    }
+    draw('aim');
+  }
+
+  // ---------------------------------------------------------------- the map
+  const pathD = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
+  function smoothD(pts) {
+    // closed Catmull-Rom through the coast points, for an inked coastline
+    const n = pts.length; let d = '';
+    for (let i = 0; i < n; i++) {
+      const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
+      if (i === 0) d += `M${p1[0].toFixed(1)} ${p1[1].toFixed(1)}`;
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d + 'Z';
+  }
+  const COAST = smoothD(M.coast);
+
+  function ownerOf(c, t) {
+    if (c) return c.owner[t.id];
+    if (t.wild) return 'wild';
+    return Object.keys(M.HOUSES).find(h => M.HOUSES[h].region === t.region);
+  }
+
+  function mapSVG(c, opts = {}) {
+    const s = S();
+    const sel = opts.sel;
+    const adjSel = sel ? M.adjacency[sel] : [];
+    const uid = opts.mini ? 'm' : 'w';
+    const cells = M.SITES.map(t => {
+      const o = ownerOf(c, t);
+      const col = M.HOUSES[o].color;
+      const cls = ['cell', o === 'player' ? 'mine' : '', t.wild ? 'wild' : '', sel === t.id ? 'sel' : '',
+        sel && adjSel.includes(t.id) && c && c.owner[sel] === 'player' ? (c.owner[t.id] === 'player' ? 'can-move' : OB.Camp.hostile(c, 'player', c.owner[t.id]) ? 'can-hit' : '') : ''].join(' ');
+      return `<path d="${pathD(M.cells[t.id])}" class="${cls}" style="--house:${col}" data-id="${t.id}"><title>${esc(t.name)}</title></path>`;
+    }).join('');
+    const labels = Object.entries(M.REGIONS).filter(([k]) => k !== 'crownfell')
+      .map(([k, r]) => `<text x="${r.label[0]}" y="${r.label[1]}" class="region-label">${esc(r.name.replace('The ', ''))}</text>`).join('');
+    const mountain = (() => { const t = M.site('crownfell'); return `<g class="mountain" transform="translate(${t.x} ${t.y + 12})"><path d="M-62 34L-22 -34L0 -6L18 -40L64 34Z"/><path d="M-22 -34L-12 6M18 -40L26 4M-40 4L-30 20M40 4L48 22"/><path d="M14 -46c-4-10 6-14 0-24" class="smoke"/></g>`; })();
+    const seals = !c ? '' : M.SITES.filter(t => !t.wild).map(t => {
+      const o = c.owner[t.id];
+      const isTarget = t.id === c.target;
+      const kn = c.knight === t.id;
+      return `<g class="seal ${o === 'player' ? 'mine' : ''}" transform="translate(${t.x} ${t.y})" style="--house:${M.HOUSES[o].color}">
+        ${isTarget ? '<circle r="34" class="target-ring"/>' : ''}
+        ${t.seat ? '<path d="M-14 -24v-10h6v4h5v-4h6v4h5v-4h6v10z" class="keep"/>' : ''}
+        <circle r="21" class="wax"/>
+        <text y="7" class="troops">${c.troops[t.id]}</text>
+        <text y="40" class="tname">${esc(t.name)}</text>
+        ${c.fort[t.id] ? `<text x="-30" y="-14" class="walls">${'▮'.repeat(c.fort[t.id])}</text>` : ''}
+        ${kn ? `<g class="knight-pin" transform="translate(20 -24)"><path d="M0 -14l11 4c0 10-4 16-11 20-7-4-11-10-11-20z"/><text y="4">${c.knightWounded ? '✚' : 'K'}</text></g>` : ''}
+      </g>`;
+    }).join('');
+    const miniNames = c ? '' : M.SITES.filter(t => t.seat).map(t => `<g transform="translate(${t.x} ${t.y})"><path d="M-14 -10v-10h6v4h5v-4h6v4h5v-4h6v10z" class="keep mini"/><text y="18" class="tname">${esc(t.name)}</text></g>`).join('');
+    return `<svg class="isle${opts.mini ? ' mini' : ''}" viewBox="0 0 ${M.W} ${M.H}" role="img" aria-label="Map of the isle of Hallowmere">
+      <defs>
+        <pattern id="${uid}-sea" width="26" height="18" patternUnits="userSpaceOnUse"><path d="M0 9q6.5-5 13 0t13 0" class="sea-wave"/></pattern>
+        <clipPath id="${uid}-land"><path d="${COAST}"/></clipPath>
+      </defs>
+      <rect x="0" y="0" width="${M.W}" height="${M.H}" class="sea"/>
+      <rect x="0" y="0" width="${M.W}" height="${M.H}" fill="url(#${uid}-sea)" class="sea-lines"/>
+      <path d="${COAST}" class="ripple r1"/><path d="${COAST}" class="ripple r2"/>
+      <path d="${COAST}" class="land"/>
+      <g clip-path="url(#${uid}-land)">${cells}${mountain}</g>
+      <path d="${COAST}" class="coastline"/>
+      <g class="labels">${labels}</g>
+      ${miniNames}${seals}
+      <g class="cartouche" transform="translate(40 60)"><text class="cart-title">Hallowmere</text><text y="26" class="cart-sub">the isle of six houses</text></g>
+      <g class="compass" transform="translate(905 1210)"><circle r="34"/><path d="M0 -46L8 0L0 46L-8 0Z"/><path d="M-46 0L0 -6L46 0L0 6Z" class="ew"/><text y="-52">N</text></g>
+    </svg>`;
+  }
+  OB.mapSVG = mapSVG;
+
+  // ---------------------------------------------------------------- campaign
+  function renderCampaign() {
+    const s = S();
+    if (!s.camp) OB.Camp.init(s), OB.save();
+    const c = s.camp;
+    const out = OB.Camp.outcome(s);
+    if (out) { OB.go('act2_' + out); return; }
+    const sel = ui.sel;
+    const st = sel ? M.site(sel) : null;
+    $app.innerHTML = `
+      <section class="war">
+        <header class="war-head">
+          <div class="wh-season"><span class="eyebrow">Season ${Math.min(c.season, OB.Camp.MAX_SEASON)} of ${OB.Camp.MAX_SEASON}</span><b>${OB.Camp.seasonLabel(c)}</b>${OB.Camp.isWinter(c) ? '<span class="winter">Winter: attackers fight at a disadvantage</span>' : ''}</div>
+          <dl class="wh-stats">
+            <div><dt>Silver</dt><dd>${s.gold}</dd></div>
+            <div><dt>Orders</dt><dd>${'●'.repeat(c.orders)}${'○'.repeat(Math.max(0, OB.Camp.ordersPerSeason(s) - c.orders))}</dd></div>
+            <div><dt>Renown</dt><dd>${s.renown}</dd></div>
+            <div><dt>Lands</dt><dd>${OB.Camp.owned(c, 'player').length}</dd></div>
+          </dl>
+          <p class="objective"><span class="eyebrow">Your charge</span> Take <b>${esc(M.site(c.target).name)}</b> and hold it, with ${c.landsToWin || OB.Camp.LANDS_TO_WIN} lands under your banner when a season ends, before the second winter is out.${c.owner[c.target] === 'player' ? ` <span class="badge">${esc(M.site(c.target).name)} is yours</span>` : ''}</p>
+        </header>
+        <div class="war-map" id="war-map">${mapSVG(c, { sel })}</div>
+        <div class="war-panel">${panelHTML(s, sel, st)}</div>
+        <div class="war-foot">
+          <div class="legend">${Object.entries(M.HOUSES).filter(([k]) => k !== 'wild').map(([k, h]) => `<span><i style="--house:${h.color}"></i>${esc(k === 'player' ? 'You' : h.short)}${k !== 'player' && OB.Camp.allied(c, 'player', k) ? ' (ally)' : ''}</span>`).join('')}</div>
+          <button class="btn primary wide" id="end-season">End the season</button>
+        </div>
+      </section>
+      <div id="modal-root"></div>`;
+    $app.querySelector('#war-map').onclick = e => {
+      const p = e.target.closest('[data-id]');
+      if (!p) return;
+      onTerritory(p.dataset.id);
+    };
+    $app.querySelectorAll('[data-act]').forEach(b => b.onclick = () => panelAction(b.dataset.act, b.dataset));
+    $app.querySelector('#end-season').onclick = endSeason;
+    // resume an interrupted season change
+    if (c.phase === 'dispatch') showDispatches();
+    else if (c.phase === 'event' && c.pendingEvent) showEvent(c.pendingEvent);
+  }
+
+  function panelHTML(s, sel, st) {
+    const c = s.camp;
+    if (!st) {
+      return `<p class="hint">Tap one of your territories (the blue seals) to give it orders. Then tap a neighbouring territory to march or attack. ${c.knightWounded ? '<br><b>You are wounded</b> and can\'t challenge champions for ' + c.knightWounded + ' more season' + (c.knightWounded > 1 ? 's' : '') + '.' : ''}</p>`;
+    }
+    const o = c.owner[sel];
+    const house = M.HOUSES[o];
+    const mine = o === 'player';
+    const rows = [
+      ['Held by', mine ? 'You' : house.name + (o !== 'wild' && OB.Camp.allied(c, 'player', o) ? ' · your ally' : o === 'wild' ? '' : ' · at war with you')],
+      ['Troops', c.troops[sel]],
+      ['Walls', ['None', 'Palisade', 'Stone walls'][c.fort[sel]] + (st.seat ? ' · a great house\'s seat' : '')],
+      ['Silver each season', st.income]
+    ];
+    let actions = '';
+    if (mine) {
+      actions = `
+        <div class="actions">
+          <button class="btn" data-act="recruit" ${OB.Camp.canRecruit(s, sel) ? '' : 'disabled'}>Raise levies<small>+${OB.Camp.RECRUIT_N} troops · ${OB.Camp.RECRUIT_COST} silver · 1 order</small></button>
+          <button class="btn" data-act="fortify" ${OB.Camp.canFortify(s, sel) ? '' : 'disabled'}>Fortify<small>${c.fort[sel] >= OB.Camp.MAX_FORT ? 'Walls at their strongest' : `${OB.Camp.FORT_COST} silver · 1 order`}</small></button>
+          <button class="btn" data-act="ride" ${OB.Camp.canRide(s, sel) ? '' : 'disabled'}>${c.knight === sel ? 'Your knight is here' : 'Ride here'}<small>${c.knight === sel ? 'Leads attacks from here' : c.ridden ? 'Already rode this season' : 'Free · once a season'}</small></button>
+        </div>
+        <p class="hint">Tap a neighbour: <span class="k-move">gold edges</span> to march, <span class="k-hit">red edges</span> to attack.</p>`;
+    } else if (st.wild) {
+      actions = `<p class="hint">${esc(OB.Camp.attackBlockedReason(s, sel, sel))}</p>`;
+    }
+    return `
+      <div class="terr">
+        <h3>${esc(st.name)} <span class="eyebrow">${esc(M.REGIONS[st.region].name)}</span>${sel === c.target ? ' <span class="badge">Your charge</span>' : ''}</h3>
+        <dl class="terr-rows">${rows.map(r => `<div><dt>${r[0]}</dt><dd>${esc(r[1])}</dd></div>`).join('')}</dl>
+        ${actions}
+      </div>`;
+  }
+
+  function onTerritory(id) {
+    const s = S(), c = s.camp;
+    const sel = ui.sel;
+    if (sel && sel !== id && c.owner[sel] === 'player' && M.adjacency[sel].includes(id)) {
+      if (c.owner[id] === 'player') { if (OB.Camp.canMove(s, sel, id)) return openMove(sel, id); }
+      else if (OB.Camp.canAttack(s, sel, id)) return openBattle(sel, id);
+      else {
+        const why = OB.Camp.attackBlockedReason(s, sel, id);
+        if (why && c.owner[id] !== 'player') { ui.sel = id; renderCampaign(); notice(why); return; }
+      }
+    }
+    ui.sel = ui.sel === id ? null : id;
+    renderCampaign();
+  }
+
+  function notice(text) {
+    const p = $app.querySelector('.war-panel');
+    if (p) p.insertAdjacentHTML('afterbegin', `<p class="notice">${esc(text)}</p>`);
+  }
+
+  function panelAction(act) {
+    const s = S(), id = ui.sel;
+    if (act === 'recruit') OB.Camp.recruit(s, id);
+    if (act === 'fortify') OB.Camp.fortify(s, id);
+    if (act === 'ride') OB.Camp.ride(s, id);
+    OB.save(); renderCampaign();
+  }
+
+  function modal(html, cls = '') {
+    const root = $app.querySelector('#modal-root') || document.body;
+    root.innerHTML = `<div class="scrim"><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div></div>`;
+    const el = root.querySelector('.sheet');
+    const f = el.querySelector('button, input');
+    if (f) f.focus({ preventScroll: true });
+    return el;
+  }
+  function closeModal() { const r = $app.querySelector('#modal-root'); if (r) r.innerHTML = ''; }
+
+  function openMove(from, to) {
+    const s = S(), c = s.camp;
+    const max = c.troops[from] - 1;
+    const half = Math.max(1, Math.floor(max / 2));
+    const el = modal(`
+      <h3>March from ${esc(M.site(from).name)} to ${esc(M.site(to).name)}</h3>
+      <p>${max} troops can march. One must stay behind to hold the ground. Marching costs 1 order.</p>
+      <div class="row">
+        <button class="btn primary" data-n="${max}">March ${max}</button>
+        ${half !== max ? `<button class="btn" data-n="${half}">March ${half}</button>` : ''}
+        <button class="btn ghost" data-n="0">Cancel</button>
+      </div>`);
+    el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+      const n = +b.dataset.n;
+      if (n > 0) { OB.Camp.move(s, from, to, n); ui.sel = to; OB.save(); }
+      closeModal(); renderCampaign();
+    });
+  }
+
+  const CHAMPIONS = {
+    halloran: 'Ser Lyle of the Bell', thorne: 'Ser Hask the Wall', corvane: 'Ser Odo Reedwater',
+    merrow: 'Ser Gaspard Salt', ostry: 'The Ash Warden', dunmore: 'Ser Pell Ironside'
+  };
+
+  function oddsLabel(r) {
+    return r > 1.6 ? 'Your marshal likes these odds.' : r > 1.1 ? 'Your marshal thinks it can be done.' : r > 0.8 ? 'Your marshal calls it a coin toss.' : 'Your marshal thinks this is a grave mistake.';
+  }
+
+  function openBattle(from, to) {
+    const s = S(), c = s.camp;
+    const a = c.troops[from] - 1, d = c.troops[to];
+    const defHouse = c.owner[to];
+    const knight = c.knight === from;
+    const canDuel = knight && !c.knightWounded;
+    const est = (a * (OB.Camp.isWinter(c) ? 0.85 : 1) + (knight ? 3 : 0)) / (d * (1 + 0.25 * c.fort[to]) + (M.site(to).seat ? 2 : 0));
+    let duel = false;
+    const el = modal(`
+      <p class="eyebrow">Battle</p>
+      <h3>Attack ${esc(M.site(to).name)}</h3>
+      <dl class="terr-rows">
+        <div><dt>Your host</dt><dd>${a} from ${esc(M.site(from).name)}${knight ? ', led by you' : ''}</dd></div>
+        <div><dt>Defenders</dt><dd>${d} of ${esc(M.HOUSES[defHouse].name)}</dd></div>
+        <div><dt>Walls</dt><dd>${['None', 'Palisade', 'Stone walls'][c.fort[to]]}</dd></div>
+      </dl>
+      <p class="odds">${oddsLabel(est)}${OB.Camp.isWinter(c) ? ' Winter slows the attack.' : ''}${!knight ? ' Ride your knight here first and your host fights harder.' : ''}</p>
+      ${canDuel ? `<label class="challenge"><input type="checkbox" id="chk-duel"> Challenge their champion, ${esc(CHAMPIONS[defHouse])}, to single combat first. Win, and the defenders lose heart. Lose, and your host does.</label>` : knight && c.knightWounded ? '<p class="hint">You are too badly wounded to fight a champion.</p>' : ''}
+      <p class="eyebrow">Choose your tactic</p>
+      <div class="moves">
+        ${Object.entries(OB.Camp.TACTICS).map(([k, t]) => `<button class="move" data-t="${k}"><span class="mname">${t.name}</span><span class="mnote">${t.note}</span></button>`).join('')}
+      </div>
+      <button class="btn ghost" id="b-cancel">Call off the attack</button>`, 'battle');
+    const chk = el.querySelector('#chk-duel');
+    if (chk) chk.onchange = () => { duel = chk.checked; };
+    el.querySelector('#b-cancel').onclick = () => { closeModal(); };
+    el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => {
+      const tactic = b.dataset.t;
+      const fight = duelResult => {
+        c.orders--;
+        const r = OB.Camp.battle(c, from, to, { atkTactic: tactic, defTactic: OB.Camp.aiTactic(true), atkKnight: knight, defKnight: false, duel: duelResult });
+        if (duelResult === 'lost') c.knightWounded = 2;
+        if (r.taken) { c.taken.push(to); add('renown', to === c.target ? 2 : 1); ui.sel = to; if (knight) c.knight = to; }
+        OB.save();
+        renderCampaign();
+        showBattleReport(r);
+      };
+      if (duel) {
+        closeModal();
+        const host = $app.querySelector('.war');
+        runDuel(host, 'champion', { foeName: CHAMPIONS[defHouse], chapter: `Before the walls of ${M.site(to).name}` }, won => fight(won ? 'won' : 'lost'));
+      } else { fight(null); }
+    });
+  }
+  const add = (k, n) => OB.add(k, n);
+
+  function showBattleReport(r) {
+    const T = OB.Camp.TACTICS;
+    const el = modal(`
+      <p class="eyebrow">Battle of ${esc(M.site(r.to).name)}</p>
+      <h3>${r.taken ? 'The walls are yours' : 'The attack is thrown back'}</h3>
+      <p>You chose <b>${T[r.opts.atkTactic].name}</b>, and they answered with <b>${T[r.opts.defTactic].name}</b>. ${r.atkWin ? 'Your tactic won the day.' : r.defWin ? 'They read you well, and it cost you.' : 'Neither side gained an edge.'}${r.opts.duel === 'won' ? ' Your victory over their champion broke their nerve.' : r.opts.duel === 'lost' ? ' Your defeat in single combat shook your men.' : ''}</p>
+      <ol class="rounds">${r.rounds.map((x, i) => `<li><span class="eyebrow">Clash ${i + 1}</span> You lost ${x.lossA}, they lost ${x.lossD}.</li>`).join('')}</ol>
+      <p>${r.taken ? `${r.aLeft} of your ${r.a0} march in to hold ${esc(M.site(r.to).name)}.` : `${r.aLeft} of your ${r.a0} make it back to ${esc(M.site(r.from).name)}. ${r.dLeft} defenders still hold the walls.`}</p>
+      <button class="btn primary" id="br-ok">Continue</button>`);
+    el.querySelector('#br-ok').onclick = () => { closeModal(); renderCampaign(); flushToasts(); };
+    flushToasts();
+  }
+
+  function endSeason() {
+    const s = S(), c = s.camp;
+    const res = OB.Camp.endSeason(s);
+    c.lastIncome = res.income;
+    c.phase = 'dispatch';
+    OB.save();
+    renderCampaign();
+  }
+
+  function showDispatches() {
+    const s = S(), c = s.camp;
+    const notes = c.dispatches || [];
+    const mine = notes.filter(n => n.mine), near = notes.filter(n => !n.mine && n.near), far = notes.filter(n => !n.mine && !n.near);
+    const list = [...mine, ...near, ...far].slice(0, 6);
+    const el = modal(`
+      <p class="eyebrow">Dispatches · ${esc(OB.Camp.seasonLabel(c))}</p>
+      <h3>The season turns</h3>
+      <p>Your lands bring in <b>${c.lastIncome || 0} silver</b>.</p>
+      ${list.length ? `<ul class="dispatch">${list.map(n => `<li class="${n.mine ? 'mine' : ''}">${esc(n.text)}</li>`).join('')}</ul>` : '<p>The other houses kept to their walls this season, gathering strength.</p>'}
+      <button class="btn primary" id="d-ok">Continue</button>`);
+    el.querySelector('#d-ok').onclick = () => {
+      const out = OB.Camp.outcome(s);
+      if (out) { c.phase = 'orders'; closeModal(); OB.go('act2_' + out); return; }
+      const ev = OB.drawEvent(s);
+      if (ev) { c.phase = 'event'; c.pendingEvent = ev; OB.save(); OB.saveMeta(); showEvent(ev); }
+      else { c.phase = 'orders'; OB.save(); closeModal(); renderCampaign(); }
+    };
+  }
+
+  function showEvent(id) {
+    const s = S(), c = s.camp;
+    const e = OB.eventById(id);
+    if (!e) { c.phase = 'orders'; c.pendingEvent = null; return; }
+    const choices = OB.eventChoices(e, s);
+    const el = modal(`
+      <div class="miniature small">${OB.glyph(e.art)}</div>
+      <p class="eyebrow">A story of the season</p>
+      <h3>${esc(e.title)}</h3>
+      <div class="prose">${prose(OB.text(e.text), false)}</div>
+      <ol class="choices">${choices.map(ch => {
+        const blocked = ch.req && !ch.req(s);
+        const meta = [ch.hint, ch.check ? `${statLabel(ch.check.stat)} check · ${pct(OB.chance(ch.check))}` : null, ch.duel ? 'Single combat' : null].filter(Boolean);
+        return `<li><button class="choice" data-i="${ch.idx}" ${blocked ? 'disabled' : ''}><span class="pil">¶</span><span class="ct">${inline(ch.t)}</span>${meta.length || blocked ? `<span class="cmeta">${blocked ? '<b>Not possible right now</b> · ' : ''}${esc(meta.join(' · '))}</span>` : ''}</button></li>`;
+      }).join('')}</ol>`, 'event');
+    el.querySelectorAll('.choice').forEach(b => b.onclick = () => {
+      const ch = choices.find(x => String(x.idx) === b.dataset.i);
+      const finish = text => {
+        c.pendingEvent = null; c.phase = 'orders';
+        OB.meta.picks['event:' + e.id + ':' + ch.idx] = OB.meta.picks['event:' + e.id + ':' + ch.idx] || (s.run || 1);
+        OB.save(); OB.saveMeta();
+        renderCampaign();
+        const r = modal(`<p class="eyebrow">${esc(e.title)}</p><div class="prose">${prose(text, false)}</div><button class="btn primary" id="ev-ok">Back to the war</button>`, 'event');
+        r.querySelector('#ev-ok').onclick = () => { closeModal(); renderCampaign(); };
+        flushToasts();
+      };
+      if (ch.duel) {
+        closeModal();
+        runDuel($app.querySelector('.war'), ch.duel, { chapter: e.title }, won => finish((won ? ch.win : ch.lose)(s)));
+      } else if (ch.check) {
+        const p = OB.chance(ch.check), ok = Math.random() < p;
+        const text = (ok ? ch.pass : ch.fail)(s);
+        finish(`*${statLabel(ch.check.stat)} check (${pct(p)}): ${ok ? 'success' : 'it goes against you'}.*\n\n${text}`);
+      } else {
+        finish(ch.fx(s));
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- end of volume
+  function totalPages() { return OB.storyPages().length + OB.EVENTS.length; }
+  function seenPages() {
+    return OB.storyPages().filter(p => OB.meta.seen[p.id]).length + OB.EVENTS.filter(e => OB.meta.seen['event:' + e.id]).length;
+  }
+
+  function renderEnd() {
+    const s = S();
+    const endings = { victory: 'The Taken Tower', stalemate: 'The Long Winter', fallen: 'The Burned Holding' };
+    const lieges = { halloran: 'the Golden Bell', thorne: 'the Red Bramble', corvane: 'the Black Heron' };
+    $app.innerHTML = `
+      <article class="leaf end">
+        <header class="folio"><span>End of Volume I</span></header>
+        <div class="miniature">${OB.glyph('crown')}</div>
+        <h2 class="end-title">The Chronicle of Ser ${esc(s.name)}</h2>
+        <ol class="life">${s.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
+        <div class="tally">
+          <div><span class="eyebrow">Pages illuminated</span><b>${seenPages()} / ${totalPages()}</b><small>across all your chronicles</small></div>
+          <div><span class="eyebrow">Endings to Volume I</span><b>${Object.keys(OB.meta.endings).length} / 3</b><small>${Object.keys(endings).map(k => OB.meta.endings[k] ? esc(endings[k]) : '???').join(' · ')}</small></div>
+          <div><span class="eyebrow">You served</span><b>${esc(lieges[s.patron] || '—')}</b><small>two other houses would have told this story differently</small></div>
+        </div>
+        <div class="prose"><p class="first"><span class="initial">T</span>he chronicle continues. In Volume II, <em>The War of Six Crowns</em>, the houses learn what woke beneath the Crownfell, and who woke it. Your vow, your liege, and the people you saved or abandoned will all be remembered.</p>
+        <p>Begin a new chronicle to walk another road: a different birth, a different liege, a different night on the stair. The gilt marks ✦ show you which paths you've walked before.</p></div>
+        <div class="row center">
+          <button class="btn primary" id="e-new">Begin a new chronicle</button>
+          <button class="btn ghost" id="e-title">Return to the title page</button>
+        </div>
+      </article>`;
+    $app.querySelector('#e-new').onclick = newGame;
+    $app.querySelector('#e-title').onclick = () => { OB.wipeSave(); OB.state = OB.newState(); renderTitle(); scrollTop(); };
+  }
+
+  // ---------------------------------------------------------------- overlays
+  function openOverlay(kind, opts = {}) {
+    const s = S();
+    const root = document.getElementById('overlay');
+    let body = '';
+    if (kind === 'sheet') {
+      const rel = Object.entries(s.rel).filter(([k, v]) => v !== 0 || ['edric'].includes(k));
+      const relWord = v => v >= 4 ? 'Devoted' : v >= 2 ? 'Warm' : v >= 1 ? 'Friendly' : v === 0 ? 'Neutral' : v >= -2 ? 'Cool' : 'Hostile';
+      body = `
+        <p class="eyebrow">The knight</p>
+        <h3>${esc(knightTitle())}</h3>
+        <p class="sub">${esc({ forge: 'Forge-born of Brackwater', abbey: 'Foundling of the fen abbey', bastard: 'Unclaimed blood of House Thorne' }[s.origin] || 'Of no house')}${s.vow ? ' · sworn to the Vow of ' + s.vow[0].toUpperCase() + s.vow.slice(1) : ''}${s.patron ? ' · in the service of ' + esc(OB.patronName()) : ''}</p>
+        <dl class="stats">${Object.keys(OB.STAT_NAMES).map(k => `<div><dt>${OB.STAT_NAMES[k]}</dt><dd>${bar(s.st[k], 8, 'stat')}<span>${s.st[k]}</span></dd></div>`).join('')}
+          <div><dt>Renown</dt><dd><span>${s.renown}</span></dd></div>
+          <div><dt>Honor</dt><dd><span>${s.honor > 0 ? '+' : ''}${s.honor}</span></dd></div>
+          <div><dt>Silver</dt><dd><span>${s.gold}</span></dd></div></dl>
+        <p class="eyebrow">What they think of you</p>
+        <ul class="rels">${rel.map(([k, v]) => `<li><span>${esc(OB.REL_NAMES[k])}${k === 'edric' && s.flags.edricDead ? ' <em>(fallen)</em>' : ''}</span><b>${relWord(v)}</b></li>`).join('')}</ul>
+        <p class="hint">Might adds to your blows. Guard gives you more blood to lose. Wits make tells truer and checks likelier. Horsemanship widens the mark in the lists.</p>`;
+    } else if (kind === 'chronicle') {
+      body = `
+        <p class="eyebrow">${opts.bookOnly ? 'The Book of Chronicles' : 'Your chronicle so far'}</p>
+        ${!opts.bookOnly ? `<ol class="life">${s.log.map(l => `<li>${esc(l)}</li>`).join('') || '<li>Nothing has been written yet.</li>'}</ol>` : ''}
+        <div class="tally one">
+          <div><span class="eyebrow">Pages illuminated</span><b>${seenPages()} / ${totalPages()}</b><small>across all your chronicles</small></div>
+          <div><span class="eyebrow">Endings to Volume I</span><b>${Object.keys(OB.meta.endings).length} / 3</b></div>
+          <div><span class="eyebrow">Chronicles begun</span><b>${OB.meta.runs}</b></div>
+        </div>`;
+    } else if (kind === 'menu') {
+      body = `
+        <p class="eyebrow">Menu</p>
+        <div class="col">
+          <button class="btn" id="m-title">Return to the title page</button>
+          ${s.camp || OB.SCENES[s.scene]?.chapter?.startsWith('Act II') ? '<button class="btn" id="m-ckpt">Restart Act II from the beginning</button>' : ''}
+          <button class="btn" id="m-theme">Theme: ${themeName()}</button>
+        </div>
+        <p class="hint">Your chronicle is saved after every page, in this browser.</p>`;
+    }
+    root.innerHTML = `<div class="scrim" id="ov-scrim"><div class="sheet" role="dialog" aria-modal="true">${body}<button class="btn primary" id="ov-close">Close</button></div></div>`;
+    root.hidden = false;
+    const close = () => { root.innerHTML = ''; root.hidden = true; };
+    root.querySelector('#ov-close').onclick = close;
+    root.querySelector('#ov-scrim').onclick = e => { if (e.target.id === 'ov-scrim') close(); };
+    const t = root.querySelector('#m-title'); if (t) t.onclick = () => { close(); renderTitle(); scrollTop(); };
+    const k = root.querySelector('#m-ckpt'); if (k) k.onclick = () => { close(); OB.go('__checkpoint'); };
+    const th = root.querySelector('#m-theme'); if (th) th.onclick = () => { cycleTheme(); th.textContent = 'Theme: ' + themeName(); };
+    root.querySelector('#ov-close').focus({ preventScroll: true });
+  }
+
+  // theme: system → light (vellum) → dark (candlelight)
+  function themeName() { const t = document.documentElement.dataset.theme; return t === 'light' ? 'Vellum' : t === 'dark' ? 'Candlelight' : 'Match my device'; }
+  function cycleTheme() {
+    const el = document.documentElement; const t = el.dataset.theme;
+    const next = !t ? 'light' : t === 'light' ? 'dark' : null;
+    if (next) el.dataset.theme = next; else delete el.dataset.theme;
+    try { next ? localStorage.setItem('oathbound.theme', next) : localStorage.removeItem('oathbound.theme'); } catch (e) { /* ignore */ }
+  }
+
+  // ---------------------------------------------------------------- boot
+  OB.boot = function () {
+    $app = document.getElementById('app');
+    $top = document.getElementById('topbar');
+    try { const t = localStorage.getItem('oathbound.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignore */ }
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { const o = document.getElementById('overlay'); if (o && !o.hidden) { o.innerHTML = ''; o.hidden = true; } }
+    });
+    renderTitle();
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+(function () {
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(function () { OB.boot(); }); else OB.boot();
+})();
+</script>
+</body>
+</html>
