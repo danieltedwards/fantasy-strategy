@@ -12,7 +12,7 @@ const html = readFileSync(join(root, 'index.html'), 'utf8');
 
 const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
 const js = scripts.map(src => `/* ${src} */\n` + readFileSync(join(root, src), 'utf8')).join('\n');
-const css = readFileSync(join(root, 'css/style.css'), 'utf8');
+const css = [...html.matchAll(/<link rel="stylesheet" href="(css\/[^"]+)">/g)].map(m => readFileSync(join(root, m[1]), 'utf8')).join('\n');
 const fonts = html.match(/<link rel="stylesheet" href="(https:\/\/fonts[^"]+)">/)[1];
 const body = html.match(/<!--BUNDLE:BODY-->([\s\S]*?)<!--\/BUNDLE:BODY-->/)[1].trim();
 

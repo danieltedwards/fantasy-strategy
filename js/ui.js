@@ -146,25 +146,29 @@
     const text = OB.text(scene.text);
     const choices = OB.visibleChoices(scene);
     const banner = flash; flash = null;
+    let busy = false;
     $app.innerHTML = `
       <article class="leaf" aria-live="polite">
         <header class="folio"><span>${esc(scene.chapter || '')}</span></header>
         ${banner ? `<p class="check-banner ${banner.ok ? 'ok' : 'no'}">${esc(banner.text)}</p>` : ''}
-        <div class="miniature">${OB.glyph(scene.art)}</div>
+        ${OB.vignette(scene.art)}
         <div class="prose">${prose(text)}</div>
         <ol class="choices">${choices.map(c => choiceHTML(scene, c)).join('')}</ol>
       </article>`;
     $app.querySelectorAll('.choice').forEach(btn => {
       btn.onclick = () => {
         const c = choices.find(x => String(x.idx) === btn.dataset.i);
-        if (!c || c.disabled) return;
+        if (!c || c.disabled || busy) return;
+        busy = true;
+        btn.classList.add('chosen');
+        $app.querySelector('.choices').classList.add('deciding');
         const before = c.check ? OB.chance(c.check) : null;
         const next = OB.choose(scene, c);
         if (c.check) {
           const ok = S().last.ok;
           flash = { ok, text: `${statLabel(c.check.stat)} check (${pct(before)}): ${ok ? 'success' : 'it goes against you'}` };
         }
-        OB.go(next);
+        setTimeout(() => OB.go(next), REDUCE ? 0 : 260);
       };
     });
   }
@@ -191,7 +195,7 @@
     $app.innerHTML = `
       <article class="leaf">
         <header class="folio"><span>${esc(scene.chapter)}</span></header>
-        <div class="miniature">${OB.glyph(scene.art)}</div>
+        ${OB.vignette(scene.art)}
         <div class="prose">${prose(OB.text(scene.text))}</div>
         <form class="name-form" id="name-form" autocomplete="off">
           <label for="name-input" class="eyebrow">Your name</label>
@@ -224,12 +228,48 @@
     return `<span class="bar ${cls}" role="img" aria-label="${cur} of ${max}">${out}</span>`;
   }
 
+  const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // A fighter, facing right, feet at the origin. tone: 'you' | 'foe'.
+  function fighterSVG(tone) {
+    return `<g class="fig-inner">
+      <path d="M-8 0l5-44M12 0l-3-44" class="leg"/>
+      <path d="M-17-44c0-32 6-46 17-46s17 14 17 46z" class="tabard ${tone}"/>
+      <path d="M-10-90c0-22 20-22 20 0v13h-20z" class="helm"/><path d="M-2-84h12" class="visor"/>
+      <g class="arm-sword"><path d="M4-74l16 10" class="arm"/><path d="M20-64l54-28" class="blade"/><path d="M17-70l7 12" class="hilt"/></g>
+      <g class="arm-shield"><path d="M10-78l22 6c0 20-7 32-22 38-15-6-22-18-22-38z" class="shield ${tone}"/><path d="M10-78v44" class="ink-line"/></g>
+    </g>`;
+  }
+
+  // The fighting ground. fx: what just happened, so the figures can play it out.
+  function duelStage(d, fx) {
+    const cls = who => {
+      if (!fx) return '';
+      const move = who === 'you' ? fx.mine : fx.theirs;
+      const hit = who === 'you' ? fx.youLoss > 0 : fx.themLoss > 0;
+      const ko = d.over && ((who === 'you' && !d.won) || (who === 'foe' && d.won));
+      return `do-${move}${hit ? ' took-hit' : ''}${ko ? ' ko' : ''}`;
+    };
+    const contact = fx && (fx.youLoss > 0 || fx.themLoss > 0);
+    return `<svg class="arena-svg" viewBox="110 46 380 156" aria-hidden="true">
+      <rect x="100" y="40" width="400" height="170" class="arena-sky"/>
+      <path d="M0 182c150-10 450-10 600 0v28H0z" class="ground"/>
+      <path d="M40 182h520" class="ink-line faint"/>
+      <g transform="translate(205 182)"><g class="ftr ${cls('you')}">${fighterSVG('you')}</g></g>
+      <g transform="translate(395 182) scale(-1 1)"><g class="ftr ${cls('foe')}">${fighterSVG('foe')}</g></g>
+      ${contact ? `<g class="clash-spark" transform="translate(300 100)">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 0L28 0" transform="rotate(${a})"/>`).join('')}<circle r="10"/></g>` : ''}
+      ${fx && fx.youLoss > 0 ? `<text x="190" y="70" class="dmg">−${fx.youLoss}</text>` : ''}
+      ${fx && fx.themLoss > 0 ? `<text x="410" y="70" class="dmg">−${fx.themLoss}</text>` : ''}
+      ${fx && !fx.youLoss && !fx.themLoss ? `<text x="300" y="60" class="dmg calm">${fx.mine === 'guard' && fx.theirs === 'guard' ? 'they circle' : 'no blood'}</text>` : ''}
+    </svg>`;
+  }
+
   // Generic duel driver. host: element to render into. done(won) is called once.
   function runDuel(host, foeId, opts, done) {
     const d = OB.Duel.create(foeId, opts);
     if (opts.foeName) d.foe.name = opts.foeName;
     const teach = opts.tutorial || !OB.meta.duelTaught;
-    function draw() {
+    function draw(fx) {
       const s = S();
       host.innerHTML = `
         <section class="leaf duel">
@@ -237,6 +277,7 @@
           <h2 class="duel-title">${esc(knightTitle())} <em>against</em> ${esc(d.foe.name)}</h2>
           ${teach && !d.over ? `<div class="lesson"><p><b>Strike</b> beats a feint. <b>Guard</b> beats a strike. <b>Feint</b> beats a guard.</p>
             <p>Striking costs stamina (the gilt marks), and guarding wins it back. Before each exchange your foe shows a <i>tell</i>. Your Wits decide how often the tell is true.</p></div>` : ''}
+          <div class="arena">${duelStage(d, fx)}</div>
           <div class="combatants">
             <div class="fighter you"><span class="fname">${esc(knightTitle())}</span>${bar(d.you.hp, d.you.max, 'hp')}<span class="fnum">${d.you.hp} / ${d.you.max} · stamina</span>${bar(d.you.sta, 3, 'sta')}</div>
             <div class="fighter them"><span class="fname">${esc(d.foe.name)}</span>${bar(d.them.hp, d.them.max, 'hp')}<span class="fnum">${d.them.hp} / ${d.them.max} · stamina</span>${bar(d.them.sta, 3, 'sta')}</div>
@@ -248,7 +289,7 @@
               <button class="btn primary" id="duel-done">Continue</button>
             </div>` : `
             <p class="tell"><span class="eyebrow">Exchange ${d.round}</span><br><em>${esc(d.tell)}</em><br><span class="read">${OB.Duel.readLabel()}</span></p>
-            <div class="moves">
+            <div class="moves${fx && !REDUCE ? ' busy' : ''}">
               ${['strike', 'guard', 'feint'].map(m => `
                 <button class="move" data-m="${m}" ${m === 'strike' && d.you.sta === 0 ? 'disabled' : ''}>
                   <span class="mname">${OB.Duel.MOVES[m].name}</span>
@@ -257,7 +298,16 @@
             </div>`}
           <ol class="exlog">${d.log.slice(0, 4).map(l => `<li><span class="eyebrow">${l.r}</span> ${esc(l.line)}</li>`).join('')}</ol>
         </section>`;
-      host.querySelectorAll('.move').forEach(b => b.onclick = () => { OB.Duel.exchange(d, b.dataset.m); draw(); });
+      host.querySelectorAll('.move').forEach(b => b.onclick = () => {
+        const yh = d.you.hp, th = d.them.hp;
+        OB.Duel.exchange(d, b.dataset.m);
+        const last = d.log[0];
+        draw({ mine: last.mine, theirs: last.theirs, youLoss: yh - d.you.hp, themLoss: th - d.them.hp });
+      });
+      const mv = host.querySelector('.moves.busy');
+      if (mv) setTimeout(() => mv.classList.remove('busy'), 850);
+      const res = host.querySelector('.duel-result');
+      if (res && fx && !REDUCE) { res.classList.add('later'); }
       const fin = host.querySelector('#duel-done');
       if (fin) fin.onclick = () => { OB.meta.duelTaught = true; OB.saveMeta(); done(d.won); };
     }
@@ -269,7 +319,7 @@
   function renderJoustScene(scene) {
     const j = OB.Joust.create(scene.foe);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let aim = null, last = null, anim = null;
+    let aim = null, last = null, anim = null, riderAt = 0;
     function draw(phase) {
       const z = aim ? OB.Joust.zone(aim) : null;
       $app.innerHTML = `
@@ -278,6 +328,7 @@
           <h2 class="duel-title">The squires' lists <em>against</em> ${esc(j.foe.name)}</h2>
           <p class="score"><span>${esc(S().name)} <b>${j.you}</b></span><span class="eyebrow">Pass ${Math.min(j.pass, 3)} of 3</span><span><b>${j.them}</b> ${esc(j.foe.he)}</span></p>
           ${!OB.meta.joustTaught ? `<div class="lesson"><p>Choose your aim, then <b>lower your lance</b> as the marker crosses the gilded mark. The shield is a wide mark worth 1. The helm is narrow and worth 2, and a perfect helm strike unhorses your foe. Horsemanship widens the mark.</p></div>` : ''}
+          <div class="lists">${listsSVG(riderAt, last)}</div>
           <div class="lane">
             <div class="track" id="track">
               ${z ? `<span class="zone" style="left:${z.from * 100}%;width:${z.width * 100}%"></span><span class="zone-core" style="left:${(z.center - z.width * 0.22) * 100}%;width:${z.width * 44}%"></span>` : ''}
@@ -318,6 +369,7 @@
         const t = Math.min(1, (now - t0) / T);
         pos = Math.pow(t, 1.5);
         marker.style.left = (pos * 100) + '%';
+        placeRiders(pos);
         if (t >= 1) { finish(null); return; }
         anim = requestAnimationFrame(frame);
       }
@@ -327,14 +379,51 @@
         document.removeEventListener('keydown', onKey);
         last = OB.Joust.resolve(j, aim, at);
         aim = null;
+        riderAt = 0.74;
         draw(j.over ? 'over' : 'aim');
+        riderAt = 0;
       }
       function onKey(e) { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); finish(pos); } }
       document.addEventListener('keydown', onKey);
-      act.querySelector('#j-lance').onclick = () => finish(pos);
+      act.querySelector('#j-lance').onclick = () => { $app.querySelector('.lists svg').classList.add('couched'); finish(pos); };
+      $app.querySelector('.lists svg').classList.add('galloping');
       anim = requestAnimationFrame(frame);
     }
     draw('aim');
+  }
+
+  // Two riders on the tilt. at: 0..1 progress along the charge (0.74 = the moment of impact).
+  const riderX = at => 30 + at * 277;
+  function riderSVG(tone) {
+    return `<g class="mount"><g class="gallop">
+      <path d="M-46-36c4-10 16-14 34-14h34c10 0 16-4 20-12l8-10 8 4-4 16c-2 12-10 18-22 20-8 2-14 4-20 4h-34c-14 0-24-2-24-8z" class="horse"/>
+      <path d="M-46-36c-10 2-16 10-16 22" class="ink-line"/>
+      <g class="legs-a"><path d="M-34-26l-6 26M20-26l10 26" class="ink-line thick"/></g>
+      <g class="legs-b"><path d="M-26-26l8 26M28-26l-6 26" class="ink-line thick"/></g>
+      <path d="M-30-46h50l-6 14h-38z" class="barding ${tone}"/>
+      <g class="rider"><path d="M-10-50c0-28 4-40 12-40s12 12 12 40z" class="tabard ${tone}"/><path d="M-4-92c0-16 14-16 14 0v10h-14z" class="helm"/>
+        <path d="M-18-72l16 4c0 14-4 22-16 26-10-4-14-12-14-26z" class="shield ${tone}"/>
+        <g class="lance"><path d="M6-70l150-8" class="lance-shaft"/><path d="M6-74l10 8" class="ink-line"/></g></g>
+    </g></g>`;
+  }
+  function listsSVG(at, p) {
+    const x = riderX(at);
+    const hitThem = p && p.you > 0, hitYou = p && p.them > 0;
+    return `<svg viewBox="0 0 600 170" class="lists-svg${p ? ' struck' : ''}" aria-hidden="true">
+      <rect width="600" height="170" class="sky day"/>
+      ${[60, 160, 440, 540].map((px, i) => `<g transform="translate(${px} 70)"><path d="M0 0v-40" class="ink-line"/><g class="pennant" style="animation-delay:${i * .3}s"><path d="M0-38h26l-6 7 6 7H0z" class="flag" style="fill:${['var(--gold)', 'var(--rubric)', 'var(--lapis)', 'var(--verdigris)'][i]}"/></g></g>`).join('')}
+      <path d="M0 150h600v20H0z" class="ground"/>
+      <path d="M20 132h560" class="tilt"/><path d="M40 132v18M140 132v18M240 132v18M340 132v18M440 132v18M540 132v18" class="ink-line"/>
+      <g id="rider-you" transform="translate(${x} 158)"><g class="${hitYou ? 'jolt' : ''}${p && p.unhorsed === 'you' ? ' unhorsed' : ''}">${riderSVG('you')}</g></g>
+      <g id="rider-foe" transform="translate(${600 - x} 140) scale(-1 1)"><g class="${hitThem ? 'jolt' : ''}${p && p.unhorsed === 'them' ? ' unhorsed' : ''}">${riderSVG('foe')}</g></g>
+      ${p && (hitThem || hitYou) ? `<g class="splinters" transform="translate(300 80)">${Array.from({ length: 10 }, (_, i) => `<path d="M0 0l${(Math.cos(i * .63) * 40).toFixed(0)} ${(Math.sin(i * .63) * 30).toFixed(0)}" style="--i:${i}"/>`).join('')}<circle r="14" class="burst"/></g>` : ''}
+    </svg>`;
+  }
+  function placeRiders(at) {
+    const x = riderX(at);
+    const a = document.getElementById('rider-you'), b = document.getElementById('rider-foe');
+    if (a) a.setAttribute('transform', `translate(${x.toFixed(1)} 158)`);
+    if (b) b.setAttribute('transform', `translate(${(600 - x).toFixed(1)} 140) scale(-1 1)`);
   }
 
   // ---------------------------------------------------------------- the map
@@ -373,18 +462,21 @@
     }).join('');
     const labels = Object.entries(M.REGIONS).filter(([k]) => k !== 'crownfell')
       .map(([k, r]) => `<text x="${r.label[0]}" y="${r.label[1]}" class="region-label">${esc(r.name.replace('The ', ''))}</text>`).join('');
-    const mountain = (() => { const t = M.site('crownfell'); return `<g class="mountain" transform="translate(${t.x} ${t.y + 12})"><path d="M-62 34L-22 -34L0 -6L18 -40L64 34Z"/><path d="M-22 -34L-12 6M18 -40L26 4M-40 4L-30 20M40 4L48 22"/><path d="M14 -46c-4-10 6-14 0-24" class="smoke"/></g>`; })();
+    const mountain = (() => { const t = M.site('crownfell'); return `<g class="mountain" transform="translate(${t.x} ${t.y + 12})"><path d="M-62 34L-22 -34L0 -6L18 -40L64 34Z"/><path d="M-22 -34L-12 6M18 -40L26 4M-40 4L-30 20M40 4L48 22"/><path d="M14 -46c-4-10 6-14 0-24" class="smoke"/>${[0, 1, 2, 3].map(i => `<circle cx="14" cy="-44" r="9" class="m-smoke" style="animation-delay:${i * 1.6}s"/>`).join('')}<circle cx="14" cy="-42" r="7" class="m-glow"/></g>`; })();
     const seals = !c ? '' : M.SITES.filter(t => !t.wild).map(t => {
       const o = c.owner[t.id];
       const isTarget = t.id === c.target;
       const kn = c.knight === t.id;
-      return `<g class="seal ${o === 'player' ? 'mine' : ''}" transform="translate(${t.x} ${t.y})" style="--house:${M.HOUSES[o].color}">
+      const fx = opts.fx || {};
+      return `<g class="seal ${o === 'player' ? 'mine' : ''}${fx.taken === t.id ? ' just-taken' : ''}${fx.bump === t.id ? ' bump' : ''}${fx.lost === t.id ? ' just-lost' : ''}" transform="translate(${t.x} ${t.y})" style="--house:${M.HOUSES[o].color}">
         ${isTarget ? '<circle r="34" class="target-ring"/>' : ''}
         ${t.seat ? '<path d="M-14 -24v-10h6v4h5v-4h6v4h5v-4h6v10z" class="keep"/>' : ''}
         <circle r="21" class="wax"/>
         <text y="7" class="troops">${c.troops[t.id]}</text>
         <text y="40" class="tname">${esc(t.name)}</text>
         ${c.fort[t.id] ? `<text x="-30" y="-14" class="walls">${'▮'.repeat(c.fort[t.id])}</text>` : ''}
+        ${fx.taken === t.id ? `<g class="raise-banner"><path d="M0 -20v-46" class="ink-line thick"/><path d="M0 -66h30l-8 9 8 9H0z" class="flag mine-flag"/></g>` : ''}
+        ${fx.bump === t.id && fx.text ? `<text y="-30" class="float-num">${esc(fx.text)}</text>` : ''}
         ${kn ? `<g class="knight-pin" transform="translate(20 -24)"><path d="M0 -14l11 4c0 10-4 16-11 20-7-4-11-10-11-20z"/><text y="4">${c.knightWounded ? '✚' : 'K'}</text></g>` : ''}
       </g>`;
     }).join('');
@@ -395,12 +487,14 @@
         <clipPath id="${uid}-land"><path d="${COAST}"/></clipPath>
       </defs>
       <rect x="0" y="0" width="${M.W}" height="${M.H}" class="sea"/>
-      <rect x="0" y="0" width="${M.W}" height="${M.H}" fill="url(#${uid}-sea)" class="sea-lines"/>
+      <rect x="-52" y="-36" width="${M.W + 104}" height="${M.H + 72}" fill="url(#${uid}-sea)" class="sea-lines"/>
       <path d="${COAST}" class="ripple r1"/><path d="${COAST}" class="ripple r2"/>
       <path d="${COAST}" class="land"/>
       <g clip-path="url(#${uid}-land)">${cells}${mountain}</g>
       <path d="${COAST}" class="coastline"/>
       <g class="labels">${labels}</g>
+      <g class="map-clouds">${[[120, 300, 0], [600, 820, -20], [300, 1050, -38]].map(([x, y, dl]) => `<g class="map-cloud" style="animation-delay:${dl}s"><ellipse cx="${x}" cy="${y}" rx="120" ry="34"/><ellipse cx="${x + 70}" cy="${y - 18}" rx="70" ry="28"/></g>`).join('')}</g>
+      <g class="serpent" transform="translate(70 1150)">${[0, 1, 2].map(i => `<path d="M${i * 30} 0c4-20 22-20 26 0" class="hump" style="animation-delay:${i * .35}s"/>`).join('')}<path d="M92 0c6-28 20-30 26-18l8-4-6 10" class="hump head" style="animation-delay:1.05s"/></g>
       ${miniNames}${seals}
       <g class="cartouche" transform="translate(40 60)"><text class="cart-title">Hallowmere</text><text y="26" class="cart-sub">the isle of six houses</text></g>
       <g class="compass" transform="translate(905 1210)"><circle r="34"/><path d="M0 -46L8 0L0 46L-8 0Z"/><path d="M-46 0L0 -6L46 0L0 6Z" class="ew"/><text y="-52">N</text></g>
@@ -429,7 +523,7 @@
           </dl>
           <p class="objective"><span class="eyebrow">Your charge</span> Take <b>${esc(M.site(c.target).name)}</b> and hold it, with ${c.landsToWin || OB.Camp.LANDS_TO_WIN} lands under your banner when a season ends, before the second winter is out.${c.owner[c.target] === 'player' ? ` <span class="badge">${esc(M.site(c.target).name)} is yours</span>` : ''}</p>
         </header>
-        <div class="war-map" id="war-map">${mapSVG(c, { sel })}</div>
+        <div class="war-map" id="war-map">${mapSVG(c, { sel, fx: ui.fx })}${weatherHTML(c)}</div>
         <div class="war-panel">${panelHTML(s, sel, st)}</div>
         <div class="war-foot">
           <div class="legend">${Object.entries(M.HOUSES).filter(([k]) => k !== 'wild').map(([k, h]) => `<span><i style="--house:${h.color}"></i>${esc(k === 'player' ? 'You' : h.short)}${k !== 'player' && OB.Camp.allied(c, 'player', k) ? ' (ally)' : ''}</span>`).join('')}</div>
@@ -437,7 +531,9 @@
         </div>
       </section>
       <div id="modal-root"></div>`;
+    ui.fx = null;
     $app.querySelector('#war-map').onclick = e => {
+      if (ui.animating) return;
       const p = e.target.closest('[data-id]');
       if (!p) return;
       onTerritory(p.dataset.id);
@@ -503,10 +599,65 @@
     if (p) p.insertAdjacentHTML('afterbegin', `<p class="notice">${esc(text)}</p>`);
   }
 
+  function weatherHTML(c) {
+    const season = OB.Camp.SEASONS[(c.season - 1) % 4].toLowerCase();
+    const n = season === 'winter' ? 40 : season === 'summer' ? 10 : 18;
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      out += `<i style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(-Math.random() * 12).toFixed(2)}s;animation-duration:${(7 + Math.random() * 7).toFixed(1)}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></i>`;
+    }
+    return `<div class="weather w-${season}" aria-hidden="true">${out}</div>`;
+  }
+
+  // Animate marches and battles on the current map, then call done().
+  // moves: [{ from, to, kind: 'attack' | 'move', taken, house }]
+  function animateMoves(moves, done, banner) {
+    const svg = $app.querySelector('#war-map svg');
+    if (!svg || REDUCE || !moves.length && !banner) { done(); return; }
+    ui.animating = true;
+    // bring the map into view so the player sees the armies move
+    const box = svg.getBoundingClientRect();
+    const offscreen = box.top < 0 || box.bottom > window.innerHeight;
+    if (offscreen) {
+      try { $app.querySelector('#war-map').scrollIntoView({ behavior: 'smooth', block: box.height > window.innerHeight ? 'start' : 'center' }); } catch (e) { /* ignore */ }
+      setTimeout(() => { ui.animating = false; animateMoves(moves, done, banner); }, 450);
+      return;
+    }
+    const NS = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'fx-layer');
+    let html = '';
+    moves.forEach((m, i) => {
+      const A = M.site(m.from), B = M.site(m.to);
+      const mx = (A.x + B.x) / 2 + (B.y - A.y) * 0.18, my = (A.y + B.y) / 2 - (B.x - A.x) * 0.18;
+      const d = `M${A.x} ${A.y}Q${mx.toFixed(0)} ${my.toFixed(0)} ${B.x} ${B.y}`;
+      const col = m.house === 'player' ? 'var(--lapis)' : M.HOUSES[m.house] ? M.HOUSES[m.house].color : 'var(--rubric)';
+      const delay = i * 0.25;
+      html += `<path d="${d}" class="march-line ${m.kind}" style="stroke:${col};animation-delay:${delay}s"/>
+        <circle r="13" class="march-token" style="fill:${col}"><animateMotion dur="0.9s" begin="${delay}s" fill="freeze" path="${d}"/></circle>`;
+      if (m.kind === 'attack') {
+        html += `<g class="clash" transform="translate(${B.x} ${B.y})" style="animation-delay:${delay + 0.85}s">
+          <circle r="30" class="clash-ring"/>${[0, 1, 2, 3, 4].map(k => `<circle r="10" class="clash-smoke" style="--a:${k * 72}deg"/>`).join('')}
+          <path d="M-18-18L18 18M18-18L-18 18" class="swords"/>${m.taken ? '<circle r="40" class="clash-ring taken"/>' : ''}</g>`;
+      }
+    });
+    g.innerHTML = html;
+    svg.appendChild(g);
+    let banEl = null;
+    if (banner) {
+      banEl = document.createElement('div');
+      banEl.className = 'season-sweep';
+      banEl.innerHTML = `<span>${esc(banner)}</span>`;
+      $app.querySelector('#war-map').appendChild(banEl);
+    }
+    const total = moves.length ? 0.9 + (moves.length - 1) * 0.25 + (moves.some(m => m.kind === 'attack') ? 0.9 : 0.15) : 0;
+    setTimeout(() => { ui.animating = false; done(); }, Math.max(total * 1000, banner ? 1700 : 0));
+  }
+
   function panelAction(act) {
     const s = S(), id = ui.sel;
-    if (act === 'recruit') OB.Camp.recruit(s, id);
-    if (act === 'fortify') OB.Camp.fortify(s, id);
+    if (act === 'recruit' && OB.Camp.recruit(s, id)) ui.fx = { bump: id, text: '+' + OB.Camp.RECRUIT_N };
+    if (act === 'fortify' && OB.Camp.fortify(s, id)) ui.fx = { bump: id, text: 'walls' };
     if (act === 'ride') OB.Camp.ride(s, id);
     OB.save(); renderCampaign();
   }
@@ -535,8 +686,12 @@
       </div>`);
     el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
       const n = +b.dataset.n;
-      if (n > 0) { OB.Camp.move(s, from, to, n); ui.sel = to; OB.save(); }
-      closeModal(); renderCampaign();
+      closeModal();
+      if (n > 0) {
+        animateMoves([{ from, to, kind: 'move', house: 'player' }], () => {
+          OB.Camp.move(s, from, to, n); ui.sel = to; ui.fx = { bump: to, text: '+' + n }; OB.save(); renderCampaign();
+        });
+      }
     });
   }
 
@@ -583,13 +738,14 @@
         if (duelResult === 'lost') c.knightWounded = 2;
         if (r.taken) { c.taken.push(to); add('renown', to === c.target ? 2 : 1); ui.sel = to; if (knight) c.knight = to; }
         OB.save();
-        renderCampaign();
-        showBattleReport(r);
+        const reveal = () => { ui.fx = r.taken ? { taken: to } : null; renderCampaign(); showBattleReport(r); };
+        if ($app.querySelector('#war-map svg')) { closeModal(); animateMoves([{ from, to, kind: 'attack', house: 'player', taken: r.taken }], reveal); }
+        else reveal();
       };
       if (duel) {
         closeModal();
         const host = $app.querySelector('.war');
-        runDuel(host, 'champion', { foeName: CHAMPIONS[defHouse], chapter: `Before the walls of ${M.site(to).name}` }, won => fight(won ? 'won' : 'lost'));
+        runDuel(host, 'champion', { foeName: CHAMPIONS[defHouse], chapter: `Before the walls of ${M.site(to).name}` }, won => { renderCampaign(); fight(won ? 'won' : 'lost'); });
       } else { fight(null); }
     });
   }
@@ -610,11 +766,14 @@
 
   function endSeason() {
     const s = S(), c = s.camp;
+    if (ui.animating) return;
+    closeModal();
     const res = OB.Camp.endSeason(s);
     c.lastIncome = res.income;
     c.phase = 'dispatch';
     OB.save();
-    renderCampaign();
+    const moves = res.notes.filter(n => n.from).map(n => ({ from: n.from, to: n.to, kind: 'attack', house: n.house, taken: n.taken }));
+    animateMoves(moves, () => { ui.fx = { lost: (res.notes.find(n => n.mine && n.taken) || {}).to }; renderCampaign(); }, OB.Camp.seasonLabel(c));
   }
 
   function showDispatches() {
@@ -643,7 +802,7 @@
     if (!e) { c.phase = 'orders'; c.pendingEvent = null; return; }
     const choices = OB.eventChoices(e, s);
     const el = modal(`
-      <div class="miniature small">${OB.glyph(e.art)}</div>
+      ${OB.vignette(e.art, 'small')}
       <p class="eyebrow">A story of the season</p>
       <h3>${esc(e.title)}</h3>
       <div class="prose">${prose(OB.text(e.text), false)}</div>
@@ -689,7 +848,7 @@
     $app.innerHTML = `
       <article class="leaf end">
         <header class="folio"><span>End of Volume I</span></header>
-        <div class="miniature">${OB.glyph('crown')}</div>
+        ${OB.vignette('crown')}
         <h2 class="end-title">The Chronicle of Ser ${esc(s.name)}</h2>
         <ol class="life">${s.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
         <div class="tally">

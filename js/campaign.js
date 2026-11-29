@@ -194,6 +194,7 @@
           attacks++;
           const involved = defHouse === 'player' || OB.Camp.allied(c, 'player', defHouse) || OB.Camp.allied(c, 'player', h);
           notes.push({
+            from: id, to: n, house: h, taken: r.taken,
             mine: defHouse === 'player',
             near: involved,
             text: `${M.HOUSES[h].short} attacked ${M.site(n).name} (${M.HOUSES[defHouse].short}) with ${r.a0}. ` +

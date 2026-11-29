@@ -388,6 +388,294 @@ button { font: inherit; color: inherit; }
   .toast { opacity: 1; }
 }
 
+/* Oathbound — motion. Living miniatures, the duel, the lists, the war map,
+ * and page turns. Decorative loops stop under prefers-reduced-motion. */
+
+/* ------------------------------------------------------------ shared ink */
+.vig *, .arena-svg *, .lists-svg * { transform-box: fill-box; }
+.vig .ink-line, .arena-svg .ink-line, .lists-svg .ink-line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+.ink-line.thick { stroke-width: 4 !important; }
+.ink-line.faint { opacity: .3; }
+
+/* ------------------------------------------------------------ the vignette frame */
+.vignette { margin: -.4rem auto 1.4rem; max-width: 36rem; border: 1px solid var(--gold);
+  box-shadow: 0 0 0 4px var(--vellum), 0 0 0 5px color-mix(in srgb, var(--gold) 60%, transparent); overflow: hidden; background: var(--vellum-deep); }
+.vignette.small { max-width: 100%; margin: 0 0 1rem; }
+.vig { display: block; width: 100%; height: auto; }
+
+.vig .sky { fill: var(--vellum-deep); }
+.vig .sky.night { fill: color-mix(in srgb, var(--lapis) 38%, var(--ink) 30%); }
+.lists-svg .sky.day { fill: color-mix(in srgb, var(--lapis) 14%, var(--vellum-deep)); }
+.vig .sky.day { fill: color-mix(in srgb, var(--lapis) 14%, var(--vellum-deep)); }
+.vig .sky.dawn { fill: color-mix(in srgb, var(--gold) 18%, var(--vellum-deep)); }
+.vig .sky.dusk { fill: color-mix(in srgb, var(--rubric) 22%, var(--ink) 18%); }
+.vig .sky.blaze { fill: color-mix(in srgb, var(--rubric) 30%, var(--ink) 40%); }
+.vig .sky.hall-bg { fill: color-mix(in srgb, var(--ink) 18%, var(--vellum-deep)); }
+.star { fill: #f3e6bf; animation: twinkle 3.2s ease-in-out infinite; }
+.moon { fill: #f1e4bd; stroke: var(--ink); stroke-width: 1.5; }
+.sun { fill: var(--gold-bright); opacity: .7; animation: pulse 6s ease-in-out infinite; }
+.ruin, .figure, .arch.dark { fill: color-mix(in srgb, var(--ink) 85%, transparent); }
+.ground, .hill { fill: color-mix(in srgb, var(--verdigris) 30%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.hill.far { fill: color-mix(in srgb, var(--verdigris) 18%, var(--vellum-deep)); stroke-width: 1.4; }
+.glow { fill: var(--gold-bright); opacity: .25; animation: glow 1.6s ease-in-out infinite; transform-origin: center; }
+.glow.big { fill: var(--rubric); opacity: .35; }
+.flame { transform-origin: 50% 100%; animation: flicker .5s ease-in-out infinite alternate; }
+.fl-outer { fill: var(--rubric); stroke: var(--ink); stroke-width: 2; }
+.fl-inner { fill: var(--gold-bright); }
+.log { stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+.spark, .ember { fill: var(--gold-bright); animation: rise 2.2s ease-out infinite; opacity: 0; }
+.ember { fill: #ffb347; }
+.sitter { animation: breathe 4s ease-in-out infinite; transform-origin: 50% 100%; }
+.sitter.b { animation-delay: -1.6s; }
+.cloud { animation: drift 46s linear infinite; }
+.cloud-shape { fill: var(--vellum); stroke: var(--ink); stroke-width: 1.4; opacity: .85; }
+.road-edge { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+.road-mark { stroke: var(--rubric); stroke-width: 3; }
+.tree { transform-origin: 50% 100%; animation: sway 4.5s ease-in-out infinite; }
+.leaf-mass { fill: color-mix(in srgb, var(--verdigris) 55%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.bird { fill: none; stroke: var(--ink); stroke-width: 2; animation: fly 14s linear infinite; }
+.water { fill: color-mix(in srgb, var(--lapis) 22%, var(--vellum-deep)); stroke: var(--ink); stroke-width: 1.5; }
+.ripple-ring { fill: none; stroke: var(--ink); stroke-width: 1.2; transform-origin: center; animation: ripple 3.6s ease-out infinite; opacity: 0; }
+.mist { animation: mist 22s linear infinite; }
+.mist-band { fill: var(--vellum); opacity: .55; }
+.reed { transform-origin: 50% 100%; animation: sway 3.4s ease-in-out infinite; }
+.reed-head { fill: color-mix(in srgb, var(--rubric) 50%, var(--ink)); }
+.heron .bird-body, .owl-body .bird-body { fill: var(--vellum); stroke: var(--ink); stroke-width: 2.2; }
+.heron-neck { transform-origin: 0% 100%; animation: peck 7s ease-in-out infinite; }
+.beak { fill: var(--gold); stroke: var(--ink); stroke-width: 1.2; }
+.wall { fill: var(--vellum); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.gate { fill: color-mix(in srgb, var(--ink) 70%, transparent); stroke: var(--ink); stroke-width: 2; }
+.pennant, .hang { transform-origin: 0% 0%; animation: wave 1.6s ease-in-out infinite alternate; }
+.hang { animation-name: swing-slow; animation-duration: 5s; transform-origin: 50% 0%; }
+.flag { stroke: var(--ink); stroke-width: 1.6; }
+.tent { fill: var(--vellum); stroke: var(--ink); stroke-width: 2; }
+.tent-stripe { stroke: var(--ink); stroke-width: 1.5; opacity: .85; }
+.tilt { stroke: var(--ink); stroke-width: 5; }
+.crowd { fill: color-mix(in srgb, var(--ink) 75%, transparent); animation: cheer 1.1s ease-in-out infinite alternate; }
+.arch { fill: none; stroke: color-mix(in srgb, var(--ink) 40%, transparent); stroke-width: 3; }
+.throne { fill: color-mix(in srgb, var(--ink) 80%, transparent); stroke: var(--gold); stroke-width: 2; }
+.table { fill: color-mix(in srgb, var(--rubric) 35%, var(--ink) 30%); stroke: var(--ink); stroke-width: 2; }
+.candle { stroke: var(--vellum); stroke-width: 5; }
+.cup-shape { fill: var(--gold); stroke: var(--ink); stroke-width: 1.4; }
+.smoke-puff { fill: color-mix(in srgb, var(--ink) 55%, transparent); opacity: 0; animation: smoke 4.4s ease-out infinite; transform-origin: center; }
+.king { animation: burn 1.2s ease-in-out infinite alternate; }
+.crown-line { fill: none; stroke: var(--gold-bright); stroke-width: 2; }
+.mountain-shape { fill: color-mix(in srgb, var(--ink) 55%, var(--vellum-deep)); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.crater { fill: none; stroke: var(--gold-bright); stroke-width: 3; animation: pulse 2.4s ease-in-out infinite; }
+.hump { fill: color-mix(in srgb, var(--verdigris) 60%, var(--ink) 25%); stroke: var(--ink); stroke-width: 2; animation: hump 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.wave { fill: none; stroke: var(--ink); stroke-width: 1.5; animation: bob 2.4s ease-in-out infinite; }
+.wind { stroke: var(--ink); stroke-width: 1.4; opacity: 0; stroke-linecap: round; animation: wind 3.5s linear infinite; }
+.cloak { transform-origin: 100% 0%; animation: billow 2.2s ease-in-out infinite alternate; }
+.cloak-shape { fill: var(--rubric); stroke: var(--ink); stroke-width: 2; }
+.tabard { fill: var(--lapis); stroke: var(--ink); stroke-width: 2; }
+.tabard.foe { fill: var(--rubric); }
+.helm { fill: color-mix(in srgb, var(--ink) 30%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.shield-shape, .shield { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.shield.foe { fill: color-mix(in srgb, var(--rubric) 30%, var(--vellum)); }
+.fence { fill: none; stroke: color-mix(in srgb, var(--ink) 60%, transparent); stroke-width: 3; }
+.quintain { transform-origin: 50% 50%; animation: quintain 2.4s ease-in-out infinite; }
+.dummy { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.sandbag { fill: color-mix(in srgb, var(--ink) 40%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.swing { transform-origin: 0% 100%; animation: chop 2.4s ease-in-out infinite; }
+.blade { stroke: color-mix(in srgb, var(--ink) 55%, var(--vellum)); stroke-width: 4; stroke-linecap: round; }
+.straw-bit { stroke: var(--gold-bright); stroke-width: 2; opacity: 0; animation: straw 2.4s ease-out infinite; }
+.book { fill: var(--vellum); stroke: var(--ink); stroke-width: 2.4; }
+.ink-write { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 100; stroke-dashoffset: 100; animation: write 6s linear infinite; }
+.ink-write.w2 { animation-delay: 2s; }
+.ink-write.w3 { animation-delay: 4s; }
+.illum { fill: var(--rubric); stroke: var(--gold); stroke-width: 2; }
+.quill-move { animation: quill 2s ease-in-out infinite; }
+.quill-feather { fill: var(--vellum); stroke: var(--ink); stroke-width: 2; }
+.inkpot { fill: var(--ink); }
+.branch { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; }
+.branch.thin { stroke-width: 3; }
+.owl-eye { fill: var(--gold-bright); stroke: var(--ink); stroke-width: 1.5; }
+.pupil { fill: var(--ink); animation: look 6s ease-in-out infinite; }
+.lid { fill: var(--vellum); transform-origin: 50% 0%; transform: scaleY(0); animation: blink 4.6s infinite; }
+.owl-body { animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+
+/* ------------------------------------------------------------ the duel */
+.arena { margin: 0 0 1rem; border: 1px solid var(--gold); background: var(--vellum-deep); overflow: hidden; }
+.arena-svg { display: block; width: 100%; height: auto; }
+.arena-sky { fill: color-mix(in srgb, var(--lapis) 10%, var(--vellum-deep)); }
+.arena-svg .ground, .lists-svg .ground { fill: color-mix(in srgb, var(--gold) 22%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.arena-svg .leg { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.arena-svg .arm { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+.arena-svg .blade { stroke: color-mix(in srgb, var(--ink) 50%, #c9d0d6); stroke-width: 4.5; }
+.arena-svg .hilt { stroke: var(--gold); stroke-width: 4; stroke-linecap: round; }
+.arena-svg .visor { stroke: var(--ink); stroke-width: 3; }
+.fig-inner { transform-origin: 50% 100%; animation: breathe 2.6s ease-in-out infinite; }
+.arm-sword { transform-origin: 0% 55%; }
+.arm-shield { transform-origin: 50% 50%; }
+.do-strike .fig-inner { animation: lunge .7s cubic-bezier(.3, .7, .3, 1); }
+.do-strike .arm-sword { animation: swing .7s ease-in-out; }
+.do-guard .fig-inner { animation: crouch .7s ease-in-out; }
+.do-guard .arm-shield { animation: raise .7s ease-in-out; }
+.do-feint .fig-inner { animation: feint .7s ease-in-out; }
+.do-feint .arm-sword { animation: twitch .7s ease-in-out; }
+.took-hit .tabard { animation: hitflash .5s .3s ease-out; }
+.took-hit .helm { animation: hitflash .5s .3s ease-out; }
+.ftr.took-hit { animation: recoil .55s .3s ease-out; }
+.ftr.ko { transform-origin: 50% 100%; animation: ko-fall .9s .55s ease-in forwards; }
+.clash-spark { opacity: 0; animation: spark .5s .28s ease-out; }
+.clash-spark path { stroke: var(--gold-bright); stroke-width: 3; stroke-linecap: round; }
+.clash-spark circle { fill: #fff6d6; }
+.dmg { font-family: var(--f-display); font-size: 30px; fill: var(--rubric); text-anchor: middle; opacity: 0; animation: floatup 1.1s .3s ease-out; paint-order: stroke; stroke: var(--vellum); stroke-width: 5px; }
+.dmg.calm { fill: var(--ink-soft); font-size: 20px; font-style: italic; }
+.moves.busy { pointer-events: none; opacity: .55; transition: opacity .2s; }
+.duel-result.later { animation: appear .5s 1.3s both; }
+
+/* ------------------------------------------------------------ the lists */
+.lists { border: 1px solid var(--gold); overflow: hidden; margin: 0 0 .6rem; background: var(--vellum-deep); }
+.lists-svg { display: block; width: 100%; height: auto; }
+.lists-svg .flag { stroke: var(--ink); stroke-width: 1.4; }
+.lists-svg .tilt { stroke: var(--ink); stroke-width: 5; }
+.lists-svg .tabard { fill: var(--lapis); stroke: var(--ink); stroke-width: 2; }
+.lists-svg .tabard.foe { fill: var(--rubric); }
+.lists-svg .helm { fill: color-mix(in srgb, var(--ink) 30%, var(--vellum)); stroke: var(--ink); stroke-width: 2; }
+.lists-svg .shield { fill: var(--gold); stroke: var(--ink); stroke-width: 2; }
+.lists-svg .shield.foe { fill: color-mix(in srgb, var(--rubric) 30%, var(--vellum)); }
+.lists-svg .pennant { transform-origin: 0% 0%; animation: wave 1.6s ease-in-out infinite alternate; }
+.lists-svg .horse { fill: var(--vellum); stroke: var(--ink); stroke-width: 2.2; }
+.lists-svg .barding { stroke: var(--ink); stroke-width: 1.6; fill: var(--lapis); }
+.lists-svg .barding.foe { fill: var(--rubric); }
+.lists-svg .lance-shaft { stroke: color-mix(in srgb, var(--gold) 70%, var(--ink)); stroke-width: 5; stroke-linecap: round; }
+.lists-svg .lance { transform-origin: 0% 50%; transform: rotate(-9deg); transition: transform .2s; }
+.lists-svg.couched .lance, .lists-svg.struck .lance { transform: rotate(0deg); }
+.galloping .gallop { animation: gallop .32s ease-in-out infinite alternate; }
+.galloping .legs-a { transform-origin: 50% 0%; animation: legs .32s ease-in-out infinite alternate; }
+.galloping .legs-b { transform-origin: 50% 0%; animation: legs .32s ease-in-out infinite alternate-reverse; }
+.jolt { animation: jolt .5s ease-out; }
+.unhorsed .rider { transform-origin: 0% 100%; animation: unhorse 1.1s ease-in forwards; }
+.splinters path { stroke: color-mix(in srgb, var(--gold) 70%, var(--ink)); stroke-width: 3; stroke-linecap: round; animation: splinter .8s ease-out both; transform-origin: 0% 0%; }
+.splinters .burst { fill: none; stroke: var(--gold-bright); stroke-width: 3; transform-origin: center; animation: ring .6s ease-out both; }
+
+/* ------------------------------------------------------------ the war map */
+.war-map { position: relative; overflow: hidden; }
+.isle .sea-lines { animation: sea 7s linear infinite; }
+.isle .m-smoke { fill: color-mix(in srgb, var(--ink) 50%, transparent); opacity: 0; transform-box: fill-box; transform-origin: center; animation: smoke 6.4s ease-out infinite; }
+.isle .m-glow { fill: var(--rubric); opacity: .5; transform-box: fill-box; transform-origin: center; animation: glow 2s ease-in-out infinite; }
+.isle .map-cloud { fill: var(--ink); opacity: .06; animation: mapcloud 70s linear infinite; pointer-events: none; }
+.isle .serpent .hump { stroke-width: 3; animation-duration: 3s; }
+.isle .seal .wax { transform-box: fill-box; transform-origin: center; }
+.isle .seal.just-taken .wax { animation: pop .7s ease-out; }
+.isle .seal.bump .wax { animation: pop .5s ease-out; }
+.isle .seal.just-lost .wax { animation: shake .6s ease-out 2; }
+.isle .raise-banner { transform-box: fill-box; transform-origin: 50% 100%; animation: raise-flag .8s .1s ease-out both; }
+.isle .mine-flag { fill: var(--lapis); stroke: var(--gold-bright); stroke-width: 2; }
+.isle .float-num { font-family: var(--f-display); font-size: 26px; text-anchor: middle; fill: var(--gold); paint-order: stroke; stroke: var(--vellum); stroke-width: 5px; animation: floatup 1.4s ease-out both; }
+.isle .march-line { fill: none; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw .9s ease-in-out forwards; opacity: .85; }
+.isle .march-line.move { stroke-dasharray: 14 10; animation: fadein .3s both; }
+.isle .march-token { stroke: var(--vellum); stroke-width: 4; }
+.isle .clash { opacity: 0; animation: clash-in 1s ease-out both; }
+.isle .clash-ring { fill: none; stroke: var(--rubric); stroke-width: 5; transform-box: fill-box; transform-origin: center; animation: ring .9s ease-out both; animation-delay: inherit; }
+.isle .clash-ring.taken { stroke: var(--gold-bright); }
+.isle .clash-smoke { fill: color-mix(in srgb, var(--ink) 45%, transparent); transform-box: fill-box; transform-origin: center; animation: puff 1s ease-out both; animation-delay: inherit; }
+.isle .swords { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+.isle.mini .sea-lines { animation-duration: 10s; }
+
+.weather { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.weather i { position: absolute; top: -20px; display: block; animation: fall linear infinite; }
+.w-winter i { width: calc(6px * var(--s)); height: calc(6px * var(--s)); border-radius: 50%; background: #fbf8ef; box-shadow: 0 0 2px rgba(0, 0, 0, .25); }
+.w-autumn i { width: calc(10px * var(--s)); height: calc(6px * var(--s)); border-radius: 0 60% 0 60%; background: var(--rubric); opacity: .75; animation-name: leaf-fall; }
+.w-autumn i:nth-child(2n) { background: var(--gold-bright); }
+.w-spring i { width: calc(7px * var(--s)); height: calc(7px * var(--s)); border-radius: 60% 0 60% 0; background: #e9a9b4; opacity: .8; animation-name: leaf-fall; }
+.w-summer i { width: 4px; height: 4px; border-radius: 50%; background: var(--gold-bright); opacity: .6; top: auto; bottom: -10px; animation-name: pollen; }
+.season-sweep { position: absolute; inset: 40% 0 auto; display: grid; place-items: center; pointer-events: none; animation: sweep 1.7s ease-in-out both; }
+.season-sweep span { font-family: var(--f-display); font-size: clamp(1.4rem, 5vw, 2.2rem); letter-spacing: .12em; background: var(--vellum); color: var(--rubric); padding: .4rem 1.6rem; border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); }
+
+/* ------------------------------------------------------------ pages */
+.leaf { transform-origin: 0% 50%; animation: pagein .55s cubic-bezier(.2, .7, .2, 1) both; }
+.leaf .prose p { animation: inkin .7s ease-out both; }
+.leaf .prose p:nth-child(2) { animation-delay: .12s; } .leaf .prose p:nth-child(3) { animation-delay: .24s; }
+.leaf .prose p:nth-child(4) { animation-delay: .36s; } .leaf .prose p:nth-child(5) { animation-delay: .48s; }
+.leaf .prose p:nth-child(n+6) { animation-delay: .6s; }
+.leaf .choices li { animation: inkin .5s ease-out both; animation-delay: .45s; }
+.leaf .choices li:nth-child(2) { animation-delay: .55s; } .leaf .choices li:nth-child(3) { animation-delay: .65s; } .leaf .choices li:nth-child(n+4) { animation-delay: .75s; }
+.choice.chosen { background: color-mix(in srgb, var(--gold-bright) 30%, var(--vellum-deep)); border-color: var(--gold); }
+.choice.chosen .pil { animation: pop .3s ease-out; color: var(--gold); }
+.choices.deciding .choice:not(.chosen) { opacity: .35; transition: opacity .2s; }
+.initial { background-image: linear-gradient(115deg, transparent 35%, color-mix(in srgb, var(--gold-bright) 45%, transparent) 50%, transparent 65%); background-size: 250% 100%; animation: gild 5s ease-in-out infinite; }
+.wordmark { animation: inkin 1.2s ease-out both; }
+.title-map { animation: inkin 1.4s ease-out both; }
+.sheet { animation: sheetin .35s cubic-bezier(.2, .7, .2, 1) both; }
+
+/* ------------------------------------------------------------ keyframes */
+@keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .2; } }
+@keyframes pulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes glow { 0%, 100% { transform: scale(1); opacity: .22; } 50% { transform: scale(1.12); opacity: .36; } }
+@keyframes flicker { 0% { transform: scale(1, 1) skewX(0); } 50% { transform: scale(.94, 1.08) skewX(3deg); } 100% { transform: scale(1.05, .93) skewX(-4deg); } }
+@keyframes rise { 0% { opacity: 0; transform: translate(0, 0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), -90px); } }
+@keyframes breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes drift { from { transform: translateX(-200px); } to { transform: translateX(720px); } }
+@keyframes sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes fly { from { transform: translate(0, 0); } to { transform: translate(680px, -30px); } }
+@keyframes ripple { 0% { opacity: .8; transform: scale(.4); } 100% { opacity: 0; transform: scale(2.2); } }
+@keyframes mist { from { transform: translateX(-60px); } to { transform: translateX(60px); } }
+@keyframes peck { 0%, 80%, 100% { transform: rotate(0); } 86% { transform: rotate(24deg); } 92% { transform: rotate(18deg); } }
+@keyframes wave { from { transform: skewY(-6deg) scaleX(.92); } to { transform: skewY(6deg) scaleX(1.06); } }
+@keyframes swing-slow { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes cheer { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .55; } 100% { opacity: 0; transform: translate(var(--dx, 20px), -110px) scale(2.6); } }
+@keyframes burn { from { opacity: 1; } to { opacity: .55; } }
+@keyframes hump { 0%, 100% { transform: translateY(6px) scaleY(.6); } 50% { transform: translateY(0) scaleY(1); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes wind { 0% { opacity: 0; transform: translateX(0); } 20% { opacity: .5; } 100% { opacity: 0; transform: translateX(660px); } }
+@keyframes billow { from { transform: skewX(-4deg) scaleX(1); } to { transform: skewX(6deg) scaleX(1.12); } }
+@keyframes quintain { 0%, 45% { transform: rotate(0); } 55% { transform: rotate(-26deg); } 75% { transform: rotate(10deg); } 100% { transform: rotate(0); } }
+@keyframes chop { 0%, 30% { transform: rotate(-30deg); } 48% { transform: rotate(40deg); } 70%, 100% { transform: rotate(-30deg); } }
+@keyframes straw { 0%, 48% { opacity: 0; transform: translate(0, 0); } 52% { opacity: 1; } 80% { opacity: 0; transform: translate(-14px, 18px); } 100% { opacity: 0; } }
+@keyframes write { 0% { stroke-dashoffset: 100; } 30%, 100% { stroke-dashoffset: 0; } }
+@keyframes quill { 0%, 100% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-8px, 4px) rotate(-3deg); } 50% { transform: translate(-16px, 0) rotate(2deg); } 75% { transform: translate(-8px, 5px); } }
+@keyframes look { 0%, 40%, 100% { transform: translateX(0); } 50%, 70% { transform: translateX(2px); } }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(0); } 95% { transform: scaleY(1); } }
+
+@keyframes lunge { 0% { transform: translateX(0); } 40% { transform: translateX(62px); } 100% { transform: translateX(0); } }
+@keyframes swing { 0% { transform: rotate(-55deg); } 40% { transform: rotate(45deg); } 100% { transform: rotate(0); } }
+@keyframes crouch { 0%, 100% { transform: translateY(0); } 40%, 60% { transform: translateY(5px) translateX(8px); } }
+@keyframes raise { 0%, 100% { transform: translate(0, 0); } 30%, 65% { transform: translate(14px, -18px) rotate(-10deg); } }
+@keyframes feint { 0% { transform: translateX(0); } 25% { transform: translateX(26px); } 45% { transform: translateX(8px); } 60% { transform: translateX(34px); } 100% { transform: translateX(0); } }
+@keyframes twitch { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-30deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-12deg); } }
+@keyframes hitflash { 0%, 100% { fill-opacity: 1; } 30% { fill: #fff3d8; } }
+@keyframes recoil { 0% { transform: translateX(0); } 30% { transform: translateX(-24px) rotate(-5deg); } 100% { transform: translateX(0); } }
+@keyframes ko-fall { to { transform: rotate(-82deg) translateY(10px); } }
+@keyframes spark { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.6); } }
+@keyframes floatup { 0% { opacity: 0; transform: translateY(10px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-40px); } }
+@keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@keyframes gallop { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-5px) rotate(1deg); } }
+@keyframes legs { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes jolt { 0% { transform: translateX(0); } 20% { transform: translateX(-12px) rotate(-6deg); } 50% { transform: translateX(4px); } 100% { transform: none; } }
+@keyframes unhorse { 0% { transform: none; } 40% { transform: translate(-30px, -30px) rotate(-50deg); } 100% { transform: translate(-70px, 40px) rotate(-110deg); } }
+@keyframes splinter { 0% { opacity: 1; transform: scale(.1); } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes ring { 0% { opacity: 1; transform: scale(.3); } 100% { opacity: 0; transform: scale(2); } }
+
+@keyframes sea { from { transform: translateX(0); } to { transform: translateX(26px); } }
+@keyframes mapcloud { from { transform: translateX(-500px); } to { transform: translateX(1400px); } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.5); } 100% { transform: scale(1); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@keyframes raise-flag { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fadein { from { opacity: 0; } to { opacity: .85; } }
+@keyframes clash-in { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: 1; transform: scale(1.1); } 80% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+@keyframes puff { 0% { transform: rotate(var(--a)) translate(0) scale(.5); opacity: .8; } 100% { transform: rotate(var(--a)) translate(46px) scale(2); opacity: 0; } }
+@keyframes fall { from { transform: translate(0, 0); } to { transform: translate(var(--drift, 0), 110vh); } }
+@keyframes leaf-fall { 0% { transform: translate(0, 0) rotate(0); } 100% { transform: translate(var(--drift, 0), 110vh) rotate(540deg); } }
+@keyframes pollen { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: .7; } 100% { transform: translate(var(--drift, 0), -105vh); opacity: 0; } }
+@keyframes sweep { 0% { opacity: 0; transform: translateX(-40px); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(40px); } }
+
+@keyframes pagein { from { transform: perspective(1400px) rotateY(-14deg) translateX(18px); } to { transform: none; } }
+@keyframes inkin { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes gild { 0%, 60% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
+@keyframes sheetin { from { transform: translateY(16px) scale(.98); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vig *, .isle *, .arena-svg *, .lists-svg *, .leaf, .leaf .prose p, .leaf .choices li, .initial, .wordmark, .title-map, .sheet { animation: none !important; }
+  .weather, .season-sweep { display: none; }
+  .spark, .ember, .smoke-puff, .wind, .straw-bit, .ripple-ring, .m-smoke { display: none; }
+  .clash-spark, .dmg { display: none; }
+}
+
 </style>
 </head>
 <body>
@@ -734,6 +1022,154 @@ button { font: inherit; color: inherit; }
   OB.glyph = function (key, cls = '') {
     const body = G[key] || G.sigil;
     return `<svg class="glyph ${cls}" viewBox="0 0 64 64" aria-hidden="true"><g class="ink">${body}</g></svg>`;
+  };
+})(globalThis.OB = globalThis.OB || {});
+
+/* js/vignettes.js */
+/* Oathbound — animated miniatures: a living illustration at the head of every page.
+ * Each is an ink-and-wash SVG scene with CSS animation (see css/anim.css).
+ * Story pages name an `art` key; ART_TO_SCENE maps it to a vignette. */
+(function (OB) {
+  'use strict';
+
+  const r = (a, b) => a + Math.random() * (b - a);
+  const stars = (n, h = 90) => Array.from({ length: n }, (_, i) =>
+    `<circle cx="${r(10, 590).toFixed(0)}" cy="${r(8, h).toFixed(0)}" r="${r(0.8, 2).toFixed(1)}" class="star" style="animation-delay:${r(0, 4).toFixed(2)}s"/>`).join('');
+  const sparks = (x, y, n, cls = 'spark') => Array.from({ length: n }, () =>
+    `<circle cx="${(x + r(-14, 14)).toFixed(0)}" cy="${y}" r="${r(1.2, 2.6).toFixed(1)}" class="${cls}" style="--dx:${r(-30, 30).toFixed(0)}px;animation-delay:${r(0, 2.4).toFixed(2)}s;animation-duration:${r(1.6, 2.8).toFixed(2)}s"/>`).join('');
+  const flame = (x, y, s, d = 0) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="flame" style="animation-delay:${d}s">
+      <path d="M0 0c-22-4-26-26-12-44 0 10 8 12 8 4 0-12 8-18 8-26 18 18 18 58-4 66z" class="fl-outer"/>
+      <path d="M0 0c-8-3-9-13-2-20 1 5 6 5 6 0 7 6 6 17-4 20z" class="fl-inner"/></g></g>`;
+  const smoke = (x, y, n, big = 1) => Array.from({ length: n }, (_, i) =>
+    `<circle cx="${x}" cy="${y}" r="${(8 * big).toFixed(0)}" class="smoke-puff" style="animation-delay:${(i * 1.1).toFixed(1)}s;--dx:${r(10, 40).toFixed(0)}px"/>`).join('');
+  const bird = (x, y, d) => `<path d="M${x} ${y}q6-6 12 0q6-6 12 0" class="bird" style="animation-delay:${d}s"/>`;
+  const banner = (x, y, col, d = 0, h = 60) => `<g transform="translate(${x} ${y})"><path d="M0 0V${h}" class="ink-line"/><g class="pennant" style="animation-delay:${d}s"><path d="M0 2h34l-8 9 8 9H0z" style="fill:${col}" class="flag"/></g></g>`;
+  const cloud = (x, y, s, d) => `<g class="cloud" style="animation-delay:${d}s"><g transform="translate(${x} ${y}) scale(${s})"><path d="M0 20c-12 0-12-16 2-16 2-10 18-12 22-2 6-6 18-2 16 8 10 0 10 10 0 10z" class="cloud-shape"/></g></g>`;
+
+  const V = {
+    campfire: () => `
+      <rect width="600" height="200" class="sky night"/>${stars(28)}
+      <circle cx="520" cy="38" r="16" class="moon"/>
+      <path d="M40 160V70l14-12 10 10v-20l18 16v96" class="ruin"/><path d="M48 96h10M68 112h10" class="ink-line"/>
+      <path d="M0 160c120-8 480-8 600 0v40H0z" class="ground"/>
+      <circle cx="300" cy="150" r="46" class="glow"/>
+      ${flame(300, 156, 1.1, 0)}${flame(288, 158, .6, .3)}${flame(314, 158, .7, .6)}
+      <path d="M266 162l70-10M268 152l68 12" class="log"/>
+      ${sparks(300, 120, 9)}
+      <g class="sitter"><path d="M210 162c0-18 6-30 16-30s16 12 16 30z" class="figure"/><circle cx="226" cy="124" r="9" class="figure"/></g>
+      <g class="sitter b"><path d="M372 162c0-20 7-34 18-34s18 14 18 34z" class="figure"/><circle cx="390" cy="118" r="10" class="figure"/><path d="M372 150l-20-30" class="ink-line"/></g>`,
+    road: () => `
+      <rect width="600" height="200" class="sky day"/>
+      ${cloud(40, 30, 1.2, 0)}${cloud(260, 18, .9, -9)}${cloud(420, 40, 1.4, -18)}
+      <path d="M0 120c80-30 160-10 240-24s200-30 360 4v100H0z" class="hill far"/>
+      <path d="M0 150c100-20 200 0 300-8s200-18 300 0v58H0z" class="hill"/>
+      <path d="M250 200L292 120M350 200L308 120" class="road-edge"/><path d="M300 196v-10M300 176v-8M300 160v-6M300 146v-4" class="road-mark"/>
+      ${[[90, 150, 1.2, 0], [150, 140, .9, .5], [470, 148, 1.1, .2], [530, 156, 1.3, .8]].map(([x, y, s, d]) => `<g transform="translate(${x} ${y}) scale(${s})"><g class="tree" style="animation-delay:${d}s"><path d="M0 0v-40" class="ink-line"/><path d="M0-36c-22-2-24-26-6-30 0-14 20-16 24-4 14-2 18 18 6 26-2 10-16 12-24 8z" class="leaf-mass"/></g></g>`).join('')}
+      ${bird(-30, 60, 0)}${bird(-60, 50, 1.2)}${bird(-20, 72, 2.1)}`,
+    fen: () => `
+      <rect width="600" height="200" class="sky dawn"/>
+      <circle cx="120" cy="70" r="26" class="sun"/>
+      <path d="M0 128h600v72H0z" class="water"/>
+      ${[0, 1, 2, 3].map(i => `<ellipse cx="${330 + i * 40}" cy="${160 + (i % 2) * 14}" rx="18" ry="4" class="ripple-ring" style="animation-delay:${i * .9}s"/>`).join('')}
+      <g class="mist"><path d="M-100 120c60-8 120 6 200 0s140-10 220 0 160 6 300-2v14H-100z" class="mist-band"/></g>
+      ${Array.from({ length: 22 }, (_, i) => { const x = i < 11 ? 20 + i * 14 : 420 + (i - 11) * 15; return `<g transform="translate(${x} 150)"><g class="reed" style="animation-delay:${(i * .17).toFixed(2)}s"><path d="M0 0c0-30 4-50 ${r(-4, 8).toFixed(0)}-${r(50, 75).toFixed(0)}" class="ink-line"/><ellipse cx="${r(0, 5).toFixed(0)}" cy="-${r(50, 70).toFixed(0)}" rx="2.5" ry="8" class="reed-head"/></g></g>`; }).join('')}
+      <g transform="translate(320 70)" class="heron"><path d="M0 76l2-34M8 76l-2-34" class="ink-line"/><path d="M-14 30c6-12 26-12 36-2-8 12-26 14-36 2z" class="bird-body"/><g class="heron-neck"><path d="M18 26c6-14-6-20-2-30" class="ink-line thick"/><path d="M16-4l18 4-18 2" class="beak"/></g></g>`,
+    castle: () => `
+      <rect width="600" height="200" class="sky day"/>
+      ${cloud(60, 40, 1, -4)}${cloud(380, 22, 1.3, -14)}
+      <path d="M0 170c120-40 220-60 300-60s200 20 300 60v30H0z" class="hill"/>
+      <g class="keep-shape"><path d="M220 120v-50h20v-10h10v10h10v-10h10v10h10v-10h10v10h20v-10h10v10h10v-10h10v10h10v50" class="wall"/>
+      <path d="M206 130V44h12v-8h8v8h8v-8h8v8h4v94M354 130V44h-4v-8h-8v8h-8v-8h-8v8h-4v94" class="wall"/>
+      <path d="M290 130v-22c0-14 20-14 20 0v22" class="gate"/><path d="M226 60v12M342 60v12" class="ink-line"/></g>
+      <path d="M200 132h160" class="ink-line"/>
+      ${banner(212, -16, 'var(--gold)', 0, 52)}${banner(348, -16, 'var(--gold)', .4, 52)}${banner(300, 4, 'var(--rubric)', .8, 56)}
+      ${bird(-30, 70, 0)}${bird(-50, 56, 1.5)}`,
+    tourney: () => `
+      <rect width="600" height="200" class="sky day"/>
+      ${cloud(120, 26, 1, -6)}${cloud(440, 34, 1.1, -16)}
+      <path d="M0 150h600v50H0z" class="ground"/>
+      ${[[70, 'var(--gold)'], [190, 'var(--rubric)'], [410, 'var(--verdigris)'], [530, 'var(--lapis)']].map(([x, c], i) => `
+        <g transform="translate(${x} 150)"><path d="M-40 0l40-70 40 70z" class="tent"/><path d="M-20 0l20-70 20 70" style="fill:${c}" class="tent-stripe"/>
+        <path d="M0 0v-14" class="ink-line"/>${banner(0, -100, c, i * .3, 32)}</g>`).join('')}
+      <path d="M150 168h300" class="tilt"/><path d="M160 168v-14M220 168v-14M280 168v-14M340 168v-14M400 168v-14M440 168v-14" class="ink-line"/>
+      ${Array.from({ length: 16 }, (_, i) => `<circle cx="${250 + i * 7}" cy="${140 + (i % 2) * 4}" r="3.4" class="crowd" style="animation-delay:${(i * .13).toFixed(2)}s"/>`).join('')}`,
+    hall: () => `
+      <rect width="600" height="200" class="sky hall-bg"/>
+      ${[80, 200, 320, 440, 560].map(x => `<path d="M${x - 50} 200V70c0-40 100-40 100 0v130" class="arch"/>`).join('')}
+      ${[140, 260, 380, 500].map((x, i) => `<g transform="translate(${x} 18)"><g class="hang" style="animation-delay:${i * .4}s"><path d="M-14 0h28v56l-14-10-14 10z" style="fill:${['var(--gold)', 'var(--rubric)', 'var(--verdigris)', 'var(--lapis)'][i]}" class="flag"/></g></g>`).join('')}
+      <path d="M270 140v-48c0-14 60-14 60 0v48" class="throne"/>
+      <path d="M40 160h520v10H40z" class="table"/><path d="M60 170v26M540 170v26" class="ink-line"/>
+      ${[90, 150, 210, 390, 450, 510].map((x, i) => `<path d="M${x} 160v-16" class="candle"/>${flame(x, 144, .28, i * .2)}`).join('')}
+      ${[120, 180, 420, 480].map(x => `<path d="M${x - 8} 160l4-12h8l4 12" class="cup-shape"/>`).join('')}`,
+    burning: () => `
+      <rect width="600" height="200" class="sky blaze"/>
+      <circle cx="300" cy="140" r="110" class="glow big"/>
+      ${[80, 200, 400, 520].map(x => `<path d="M${x - 50} 200V80c0-40 100-40 100 0v120" class="arch dark"/>`).join('')}
+      ${smoke(300, 70, 4, 2)}
+      ${flame(300, 190, 2.4, 0)}${flame(240, 196, 1.4, .25)}${flame(360, 196, 1.6, .5)}${flame(180, 198, .9, .7)}${flame(420, 198, 1, .4)}
+      <g class="burning-king"><path d="M290 150c0-20 4-40 10-40s10 20 10 40z" class="figure king"/><circle cx="300" cy="102" r="7" class="figure king"/><path d="M293 96l3-8 4 6 4-6 3 8" class="crown-line"/></g>
+      ${sparks(300, 140, 16, 'ember')}`,
+    mountain: () => `
+      <rect width="600" height="200" class="sky dusk"/>${stars(14, 60)}
+      <circle cx="300" cy="62" r="40" class="glow"/>
+      ${smoke(300, 58, 5, 1.6)}
+      <path d="M120 170L262 60l18 12 16-16 20 14 16-10 168 120z" class="mountain-shape"/>
+      <path d="M262 60l-30 60M296 56l-6 50M332 60l30 54" class="ink-line"/>
+      <path d="M278 70c8-6 14 6 22-2s12 4 18-2" class="crater"/>
+      <path d="M0 170h600v30H0z" class="water"/>
+      <g class="serpent">${[0, 1, 2].map(i => `<path d="M${80 + i * 34} 176c4-22 26-22 30 0" class="hump" style="animation-delay:${i * .35}s"/>`).join('')}<path d="M184 176c6-30 22-32 28-20l8-4-6 10" class="hump head" style="animation-delay:1.05s"/></g>
+      ${[0, 1, 2, 3].map(i => `<path d="M${400 + i * 46} 186q10-6 20 0" class="wave" style="animation-delay:${i * .5}s"/>`).join('')}`,
+    knight: () => `
+      <rect width="600" height="200" class="sky day"/>
+      ${cloud(20, 30, 1.2, -3)}${cloud(400, 20, 1, -12)}
+      <path d="M0 170c150-16 450-16 600 0v30H0z" class="ground"/>
+      ${[0, 1, 2, 3, 4].map(i => `<path d="M${-60 + i * 30} ${50 + i * 22}h60" class="wind" style="animation-delay:${i * .7}s"/>`).join('')}
+      <g transform="translate(300 170)">
+        <g class="cloak"><path d="M-6-96c-24 10-34 50-36 96h40z" class="cloak-shape"/></g>
+        <path d="M-12 0l4-50M12 0l-4-50" class="ink-line thick"/>
+        <path d="M-18-50c0-30 6-46 18-46s18 16 18 46z" class="tabard"/>
+        <path d="M-10-96c0-20 20-20 20 0v14h-20z" class="helm"/><path d="M-8-88h16" class="ink-line"/>
+        <path d="M22-80l18 6c0 18-6 28-18 34-12-6-18-16-18-34z" class="shield-shape"/>
+        <path d="M-26-70v66" class="ink-line thick"/><path d="M-30-6h8" class="ink-line"/>
+      </g>
+      ${banner(420, 60, 'var(--lapis)', 0, 110)}`,
+    yard: () => `
+      <rect width="600" height="200" class="sky day"/>
+      ${cloud(140, 30, 1, -7)}
+      <path d="M0 168h600v32H0z" class="ground"/>
+      <path d="M60 168v-60h200v60M60 128h200M60 148h200" class="fence"/>
+      <g transform="translate(380 168)"><path d="M0 0v-90" class="ink-line thick"/><g class="quintain"><path d="M-40-80h80" class="ink-line thick"/><path d="M-40-80v14l-12 0v-14z" class="dummy"/><circle cx="40" cy="-70" r="9" class="sandbag"/></g></g>
+      <g transform="translate(250 168)" class="squire"><path d="M-6 0l4-42M8 0l-2-42" class="ink-line thick"/><path d="M-12-42c0-24 4-34 12-34s12 10 12 34z" class="tabard"/><circle cx="0" cy="-84" r="8" class="figure"/>
+        <g class="swing"><path d="M6-62l30-30" class="blade"/></g></g>
+      <g class="impact">${[0, 1, 2, 3, 4].map(i => `<path d="M346 ${86 + i * 6}l${r(-16, -6).toFixed(0)} ${r(-10, 10).toFixed(0)}" class="straw-bit" style="--a:${i}"/>`).join('')}</g>`,
+    scriptorium: () => `
+      <rect width="600" height="200" class="sky hall-bg"/>
+      <path d="M40 200V40c0-30 80-30 80 0v160" class="arch"/><path d="M60 80h40M80 50v70" class="ink-line"/>
+      <path d="M170 170c40-10 90-10 130 0 40-10 90-10 130 0V60c-40-10-90-10-130 0-40-10-90-10-130 0z" class="book"/>
+      <path d="M300 60v110" class="ink-line"/>
+      ${[0, 1, 2, 3, 4].map(i => `<path d="M190 ${84 + i * 16}h90" class="ink-line faint"/>`).join('')}
+      <path d="M320 90h90" class="ink-write w1"/><path d="M320 106h86" class="ink-write w2"/><path d="M320 122h90" class="ink-write w3"/>
+      <rect x="196" y="78" width="22" height="22" class="illum"/>
+      <g class="quill-move"><path d="M420 40c-20 10-34 30-40 54" class="ink-line"/><path d="M420 40c-4 20-18 36-34 42" class="quill-feather"/></g>
+      <path d="M470 170v-20h24v20z" class="inkpot"/>${flame(520, 150, .3, 0)}<path d="M520 170v-20" class="candle"/>`,
+    owl: () => `
+      <rect width="600" height="200" class="sky night"/>${stars(30)}
+      <circle cx="460" cy="60" r="30" class="moon"/>
+      <path d="M0 140c80 0 200-10 300 0s200 14 300 6" class="branch"/><path d="M160 136c20-20 40-24 60-22M420 144c10-14 30-20 44-18" class="branch thin"/>
+      <g transform="translate(300 140)" class="owl-body"><path d="M-22-60l6 8M22-60l-6 8"  class="ink-line"/><path d="M-22-60c0 40 6 58 22 60 16-2 22-20 22-60-12 6-32 6-44 0z" class="bird-body"/>
+        <circle cx="-9" cy="-42" r="7" class="owl-eye"/><circle cx="9" cy="-42" r="7" class="owl-eye"/><circle cx="-9" cy="-42" r="2.5" class="pupil"/><circle cx="9" cy="-42" r="2.5" class="pupil"/>
+        <g class="lids"><rect x="-17" y="-50" width="16" height="16" class="lid"/><rect x="1" y="-50" width="16" height="16" class="lid"/></g><path d="M0-36l-3 6h6z" class="beak"/></g>`
+  };
+
+  const ART_TO_SCENE = {
+    fire: 'campfire', road: 'road', heron: 'fen', bell: 'castle', crown: 'castle', tower: 'castle',
+    lance: 'tourney', bramble: 'tourney', cup: 'hall', flame: 'burning', wyrm: 'mountain', map: 'mountain',
+    shield: 'knight', sword: 'yard', quill: 'scriptorium', owl: 'owl'
+  };
+
+  OB.vignette = function (art, cls = '') {
+    const key = ART_TO_SCENE[art] || 'castle';
+    return `<div class="vignette ${cls}"><svg viewBox="0 0 600 200" class="vig vig-${key}" aria-hidden="true">${V[key]()}</svg></div>`;
   };
 })(globalThis.OB = globalThis.OB || {});
 
@@ -1150,6 +1586,7 @@ button { font: inherit; color: inherit; }
           attacks++;
           const involved = defHouse === 'player' || OB.Camp.allied(c, 'player', defHouse) || OB.Camp.allied(c, 'player', h);
           notes.push({
+            from: id, to: n, house: h, taken: r.taken,
             mine: defHouse === 'player',
             near: involved,
             text: `${M.HOUSES[h].short} attacked ${M.site(n).name} (${M.HOUSES[defHouse].short}) with ${r.a0}. ` +
@@ -2399,25 +2836,29 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     const text = OB.text(scene.text);
     const choices = OB.visibleChoices(scene);
     const banner = flash; flash = null;
+    let busy = false;
     $app.innerHTML = `
       <article class="leaf" aria-live="polite">
         <header class="folio"><span>${esc(scene.chapter || '')}</span></header>
         ${banner ? `<p class="check-banner ${banner.ok ? 'ok' : 'no'}">${esc(banner.text)}</p>` : ''}
-        <div class="miniature">${OB.glyph(scene.art)}</div>
+        ${OB.vignette(scene.art)}
         <div class="prose">${prose(text)}</div>
         <ol class="choices">${choices.map(c => choiceHTML(scene, c)).join('')}</ol>
       </article>`;
     $app.querySelectorAll('.choice').forEach(btn => {
       btn.onclick = () => {
         const c = choices.find(x => String(x.idx) === btn.dataset.i);
-        if (!c || c.disabled) return;
+        if (!c || c.disabled || busy) return;
+        busy = true;
+        btn.classList.add('chosen');
+        $app.querySelector('.choices').classList.add('deciding');
         const before = c.check ? OB.chance(c.check) : null;
         const next = OB.choose(scene, c);
         if (c.check) {
           const ok = S().last.ok;
           flash = { ok, text: `${statLabel(c.check.stat)} check (${pct(before)}): ${ok ? 'success' : 'it goes against you'}` };
         }
-        OB.go(next);
+        setTimeout(() => OB.go(next), REDUCE ? 0 : 260);
       };
     });
   }
@@ -2444,7 +2885,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     $app.innerHTML = `
       <article class="leaf">
         <header class="folio"><span>${esc(scene.chapter)}</span></header>
-        <div class="miniature">${OB.glyph(scene.art)}</div>
+        ${OB.vignette(scene.art)}
         <div class="prose">${prose(OB.text(scene.text))}</div>
         <form class="name-form" id="name-form" autocomplete="off">
           <label for="name-input" class="eyebrow">Your name</label>
@@ -2477,12 +2918,48 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     return `<span class="bar ${cls}" role="img" aria-label="${cur} of ${max}">${out}</span>`;
   }
 
+  const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // A fighter, facing right, feet at the origin. tone: 'you' | 'foe'.
+  function fighterSVG(tone) {
+    return `<g class="fig-inner">
+      <path d="M-8 0l5-44M12 0l-3-44" class="leg"/>
+      <path d="M-17-44c0-32 6-46 17-46s17 14 17 46z" class="tabard ${tone}"/>
+      <path d="M-10-90c0-22 20-22 20 0v13h-20z" class="helm"/><path d="M-2-84h12" class="visor"/>
+      <g class="arm-sword"><path d="M4-74l16 10" class="arm"/><path d="M20-64l54-28" class="blade"/><path d="M17-70l7 12" class="hilt"/></g>
+      <g class="arm-shield"><path d="M10-78l22 6c0 20-7 32-22 38-15-6-22-18-22-38z" class="shield ${tone}"/><path d="M10-78v44" class="ink-line"/></g>
+    </g>`;
+  }
+
+  // The fighting ground. fx: what just happened, so the figures can play it out.
+  function duelStage(d, fx) {
+    const cls = who => {
+      if (!fx) return '';
+      const move = who === 'you' ? fx.mine : fx.theirs;
+      const hit = who === 'you' ? fx.youLoss > 0 : fx.themLoss > 0;
+      const ko = d.over && ((who === 'you' && !d.won) || (who === 'foe' && d.won));
+      return `do-${move}${hit ? ' took-hit' : ''}${ko ? ' ko' : ''}`;
+    };
+    const contact = fx && (fx.youLoss > 0 || fx.themLoss > 0);
+    return `<svg class="arena-svg" viewBox="110 46 380 156" aria-hidden="true">
+      <rect x="100" y="40" width="400" height="170" class="arena-sky"/>
+      <path d="M0 182c150-10 450-10 600 0v28H0z" class="ground"/>
+      <path d="M40 182h520" class="ink-line faint"/>
+      <g transform="translate(205 182)"><g class="ftr ${cls('you')}">${fighterSVG('you')}</g></g>
+      <g transform="translate(395 182) scale(-1 1)"><g class="ftr ${cls('foe')}">${fighterSVG('foe')}</g></g>
+      ${contact ? `<g class="clash-spark" transform="translate(300 100)">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 0L28 0" transform="rotate(${a})"/>`).join('')}<circle r="10"/></g>` : ''}
+      ${fx && fx.youLoss > 0 ? `<text x="190" y="70" class="dmg">−${fx.youLoss}</text>` : ''}
+      ${fx && fx.themLoss > 0 ? `<text x="410" y="70" class="dmg">−${fx.themLoss}</text>` : ''}
+      ${fx && !fx.youLoss && !fx.themLoss ? `<text x="300" y="60" class="dmg calm">${fx.mine === 'guard' && fx.theirs === 'guard' ? 'they circle' : 'no blood'}</text>` : ''}
+    </svg>`;
+  }
+
   // Generic duel driver. host: element to render into. done(won) is called once.
   function runDuel(host, foeId, opts, done) {
     const d = OB.Duel.create(foeId, opts);
     if (opts.foeName) d.foe.name = opts.foeName;
     const teach = opts.tutorial || !OB.meta.duelTaught;
-    function draw() {
+    function draw(fx) {
       const s = S();
       host.innerHTML = `
         <section class="leaf duel">
@@ -2490,6 +2967,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
           <h2 class="duel-title">${esc(knightTitle())} <em>against</em> ${esc(d.foe.name)}</h2>
           ${teach && !d.over ? `<div class="lesson"><p><b>Strike</b> beats a feint. <b>Guard</b> beats a strike. <b>Feint</b> beats a guard.</p>
             <p>Striking costs stamina (the gilt marks), and guarding wins it back. Before each exchange your foe shows a <i>tell</i>. Your Wits decide how often the tell is true.</p></div>` : ''}
+          <div class="arena">${duelStage(d, fx)}</div>
           <div class="combatants">
             <div class="fighter you"><span class="fname">${esc(knightTitle())}</span>${bar(d.you.hp, d.you.max, 'hp')}<span class="fnum">${d.you.hp} / ${d.you.max} · stamina</span>${bar(d.you.sta, 3, 'sta')}</div>
             <div class="fighter them"><span class="fname">${esc(d.foe.name)}</span>${bar(d.them.hp, d.them.max, 'hp')}<span class="fnum">${d.them.hp} / ${d.them.max} · stamina</span>${bar(d.them.sta, 3, 'sta')}</div>
@@ -2501,7 +2979,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
               <button class="btn primary" id="duel-done">Continue</button>
             </div>` : `
             <p class="tell"><span class="eyebrow">Exchange ${d.round}</span><br><em>${esc(d.tell)}</em><br><span class="read">${OB.Duel.readLabel()}</span></p>
-            <div class="moves">
+            <div class="moves${fx && !REDUCE ? ' busy' : ''}">
               ${['strike', 'guard', 'feint'].map(m => `
                 <button class="move" data-m="${m}" ${m === 'strike' && d.you.sta === 0 ? 'disabled' : ''}>
                   <span class="mname">${OB.Duel.MOVES[m].name}</span>
@@ -2510,7 +2988,16 @@ Three people have drunk. One of them lit a hayrick with a word.`,
             </div>`}
           <ol class="exlog">${d.log.slice(0, 4).map(l => `<li><span class="eyebrow">${l.r}</span> ${esc(l.line)}</li>`).join('')}</ol>
         </section>`;
-      host.querySelectorAll('.move').forEach(b => b.onclick = () => { OB.Duel.exchange(d, b.dataset.m); draw(); });
+      host.querySelectorAll('.move').forEach(b => b.onclick = () => {
+        const yh = d.you.hp, th = d.them.hp;
+        OB.Duel.exchange(d, b.dataset.m);
+        const last = d.log[0];
+        draw({ mine: last.mine, theirs: last.theirs, youLoss: yh - d.you.hp, themLoss: th - d.them.hp });
+      });
+      const mv = host.querySelector('.moves.busy');
+      if (mv) setTimeout(() => mv.classList.remove('busy'), 850);
+      const res = host.querySelector('.duel-result');
+      if (res && fx && !REDUCE) { res.classList.add('later'); }
       const fin = host.querySelector('#duel-done');
       if (fin) fin.onclick = () => { OB.meta.duelTaught = true; OB.saveMeta(); done(d.won); };
     }
@@ -2522,7 +3009,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
   function renderJoustScene(scene) {
     const j = OB.Joust.create(scene.foe);
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let aim = null, last = null, anim = null;
+    let aim = null, last = null, anim = null, riderAt = 0;
     function draw(phase) {
       const z = aim ? OB.Joust.zone(aim) : null;
       $app.innerHTML = `
@@ -2531,6 +3018,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
           <h2 class="duel-title">The squires' lists <em>against</em> ${esc(j.foe.name)}</h2>
           <p class="score"><span>${esc(S().name)} <b>${j.you}</b></span><span class="eyebrow">Pass ${Math.min(j.pass, 3)} of 3</span><span><b>${j.them}</b> ${esc(j.foe.he)}</span></p>
           ${!OB.meta.joustTaught ? `<div class="lesson"><p>Choose your aim, then <b>lower your lance</b> as the marker crosses the gilded mark. The shield is a wide mark worth 1. The helm is narrow and worth 2, and a perfect helm strike unhorses your foe. Horsemanship widens the mark.</p></div>` : ''}
+          <div class="lists">${listsSVG(riderAt, last)}</div>
           <div class="lane">
             <div class="track" id="track">
               ${z ? `<span class="zone" style="left:${z.from * 100}%;width:${z.width * 100}%"></span><span class="zone-core" style="left:${(z.center - z.width * 0.22) * 100}%;width:${z.width * 44}%"></span>` : ''}
@@ -2571,6 +3059,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
         const t = Math.min(1, (now - t0) / T);
         pos = Math.pow(t, 1.5);
         marker.style.left = (pos * 100) + '%';
+        placeRiders(pos);
         if (t >= 1) { finish(null); return; }
         anim = requestAnimationFrame(frame);
       }
@@ -2580,14 +3069,51 @@ Three people have drunk. One of them lit a hayrick with a word.`,
         document.removeEventListener('keydown', onKey);
         last = OB.Joust.resolve(j, aim, at);
         aim = null;
+        riderAt = 0.74;
         draw(j.over ? 'over' : 'aim');
+        riderAt = 0;
       }
       function onKey(e) { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); finish(pos); } }
       document.addEventListener('keydown', onKey);
-      act.querySelector('#j-lance').onclick = () => finish(pos);
+      act.querySelector('#j-lance').onclick = () => { $app.querySelector('.lists svg').classList.add('couched'); finish(pos); };
+      $app.querySelector('.lists svg').classList.add('galloping');
       anim = requestAnimationFrame(frame);
     }
     draw('aim');
+  }
+
+  // Two riders on the tilt. at: 0..1 progress along the charge (0.74 = the moment of impact).
+  const riderX = at => 30 + at * 277;
+  function riderSVG(tone) {
+    return `<g class="mount"><g class="gallop">
+      <path d="M-46-36c4-10 16-14 34-14h34c10 0 16-4 20-12l8-10 8 4-4 16c-2 12-10 18-22 20-8 2-14 4-20 4h-34c-14 0-24-2-24-8z" class="horse"/>
+      <path d="M-46-36c-10 2-16 10-16 22" class="ink-line"/>
+      <g class="legs-a"><path d="M-34-26l-6 26M20-26l10 26" class="ink-line thick"/></g>
+      <g class="legs-b"><path d="M-26-26l8 26M28-26l-6 26" class="ink-line thick"/></g>
+      <path d="M-30-46h50l-6 14h-38z" class="barding ${tone}"/>
+      <g class="rider"><path d="M-10-50c0-28 4-40 12-40s12 12 12 40z" class="tabard ${tone}"/><path d="M-4-92c0-16 14-16 14 0v10h-14z" class="helm"/>
+        <path d="M-18-72l16 4c0 14-4 22-16 26-10-4-14-12-14-26z" class="shield ${tone}"/>
+        <g class="lance"><path d="M6-70l150-8" class="lance-shaft"/><path d="M6-74l10 8" class="ink-line"/></g></g>
+    </g></g>`;
+  }
+  function listsSVG(at, p) {
+    const x = riderX(at);
+    const hitThem = p && p.you > 0, hitYou = p && p.them > 0;
+    return `<svg viewBox="0 0 600 170" class="lists-svg${p ? ' struck' : ''}" aria-hidden="true">
+      <rect width="600" height="170" class="sky day"/>
+      ${[60, 160, 440, 540].map((px, i) => `<g transform="translate(${px} 70)"><path d="M0 0v-40" class="ink-line"/><g class="pennant" style="animation-delay:${i * .3}s"><path d="M0-38h26l-6 7 6 7H0z" class="flag" style="fill:${['var(--gold)', 'var(--rubric)', 'var(--lapis)', 'var(--verdigris)'][i]}"/></g></g>`).join('')}
+      <path d="M0 150h600v20H0z" class="ground"/>
+      <path d="M20 132h560" class="tilt"/><path d="M40 132v18M140 132v18M240 132v18M340 132v18M440 132v18M540 132v18" class="ink-line"/>
+      <g id="rider-you" transform="translate(${x} 158)"><g class="${hitYou ? 'jolt' : ''}${p && p.unhorsed === 'you' ? ' unhorsed' : ''}">${riderSVG('you')}</g></g>
+      <g id="rider-foe" transform="translate(${600 - x} 140) scale(-1 1)"><g class="${hitThem ? 'jolt' : ''}${p && p.unhorsed === 'them' ? ' unhorsed' : ''}">${riderSVG('foe')}</g></g>
+      ${p && (hitThem || hitYou) ? `<g class="splinters" transform="translate(300 80)">${Array.from({ length: 10 }, (_, i) => `<path d="M0 0l${(Math.cos(i * .63) * 40).toFixed(0)} ${(Math.sin(i * .63) * 30).toFixed(0)}" style="--i:${i}"/>`).join('')}<circle r="14" class="burst"/></g>` : ''}
+    </svg>`;
+  }
+  function placeRiders(at) {
+    const x = riderX(at);
+    const a = document.getElementById('rider-you'), b = document.getElementById('rider-foe');
+    if (a) a.setAttribute('transform', `translate(${x.toFixed(1)} 158)`);
+    if (b) b.setAttribute('transform', `translate(${(600 - x).toFixed(1)} 140) scale(-1 1)`);
   }
 
   // ---------------------------------------------------------------- the map
@@ -2626,18 +3152,21 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     }).join('');
     const labels = Object.entries(M.REGIONS).filter(([k]) => k !== 'crownfell')
       .map(([k, r]) => `<text x="${r.label[0]}" y="${r.label[1]}" class="region-label">${esc(r.name.replace('The ', ''))}</text>`).join('');
-    const mountain = (() => { const t = M.site('crownfell'); return `<g class="mountain" transform="translate(${t.x} ${t.y + 12})"><path d="M-62 34L-22 -34L0 -6L18 -40L64 34Z"/><path d="M-22 -34L-12 6M18 -40L26 4M-40 4L-30 20M40 4L48 22"/><path d="M14 -46c-4-10 6-14 0-24" class="smoke"/></g>`; })();
+    const mountain = (() => { const t = M.site('crownfell'); return `<g class="mountain" transform="translate(${t.x} ${t.y + 12})"><path d="M-62 34L-22 -34L0 -6L18 -40L64 34Z"/><path d="M-22 -34L-12 6M18 -40L26 4M-40 4L-30 20M40 4L48 22"/><path d="M14 -46c-4-10 6-14 0-24" class="smoke"/>${[0, 1, 2, 3].map(i => `<circle cx="14" cy="-44" r="9" class="m-smoke" style="animation-delay:${i * 1.6}s"/>`).join('')}<circle cx="14" cy="-42" r="7" class="m-glow"/></g>`; })();
     const seals = !c ? '' : M.SITES.filter(t => !t.wild).map(t => {
       const o = c.owner[t.id];
       const isTarget = t.id === c.target;
       const kn = c.knight === t.id;
-      return `<g class="seal ${o === 'player' ? 'mine' : ''}" transform="translate(${t.x} ${t.y})" style="--house:${M.HOUSES[o].color}">
+      const fx = opts.fx || {};
+      return `<g class="seal ${o === 'player' ? 'mine' : ''}${fx.taken === t.id ? ' just-taken' : ''}${fx.bump === t.id ? ' bump' : ''}${fx.lost === t.id ? ' just-lost' : ''}" transform="translate(${t.x} ${t.y})" style="--house:${M.HOUSES[o].color}">
         ${isTarget ? '<circle r="34" class="target-ring"/>' : ''}
         ${t.seat ? '<path d="M-14 -24v-10h6v4h5v-4h6v4h5v-4h6v10z" class="keep"/>' : ''}
         <circle r="21" class="wax"/>
         <text y="7" class="troops">${c.troops[t.id]}</text>
         <text y="40" class="tname">${esc(t.name)}</text>
         ${c.fort[t.id] ? `<text x="-30" y="-14" class="walls">${'▮'.repeat(c.fort[t.id])}</text>` : ''}
+        ${fx.taken === t.id ? `<g class="raise-banner"><path d="M0 -20v-46" class="ink-line thick"/><path d="M0 -66h30l-8 9 8 9H0z" class="flag mine-flag"/></g>` : ''}
+        ${fx.bump === t.id && fx.text ? `<text y="-30" class="float-num">${esc(fx.text)}</text>` : ''}
         ${kn ? `<g class="knight-pin" transform="translate(20 -24)"><path d="M0 -14l11 4c0 10-4 16-11 20-7-4-11-10-11-20z"/><text y="4">${c.knightWounded ? '✚' : 'K'}</text></g>` : ''}
       </g>`;
     }).join('');
@@ -2648,12 +3177,14 @@ Three people have drunk. One of them lit a hayrick with a word.`,
         <clipPath id="${uid}-land"><path d="${COAST}"/></clipPath>
       </defs>
       <rect x="0" y="0" width="${M.W}" height="${M.H}" class="sea"/>
-      <rect x="0" y="0" width="${M.W}" height="${M.H}" fill="url(#${uid}-sea)" class="sea-lines"/>
+      <rect x="-52" y="-36" width="${M.W + 104}" height="${M.H + 72}" fill="url(#${uid}-sea)" class="sea-lines"/>
       <path d="${COAST}" class="ripple r1"/><path d="${COAST}" class="ripple r2"/>
       <path d="${COAST}" class="land"/>
       <g clip-path="url(#${uid}-land)">${cells}${mountain}</g>
       <path d="${COAST}" class="coastline"/>
       <g class="labels">${labels}</g>
+      <g class="map-clouds">${[[120, 300, 0], [600, 820, -20], [300, 1050, -38]].map(([x, y, dl]) => `<g class="map-cloud" style="animation-delay:${dl}s"><ellipse cx="${x}" cy="${y}" rx="120" ry="34"/><ellipse cx="${x + 70}" cy="${y - 18}" rx="70" ry="28"/></g>`).join('')}</g>
+      <g class="serpent" transform="translate(70 1150)">${[0, 1, 2].map(i => `<path d="M${i * 30} 0c4-20 22-20 26 0" class="hump" style="animation-delay:${i * .35}s"/>`).join('')}<path d="M92 0c6-28 20-30 26-18l8-4-6 10" class="hump head" style="animation-delay:1.05s"/></g>
       ${miniNames}${seals}
       <g class="cartouche" transform="translate(40 60)"><text class="cart-title">Hallowmere</text><text y="26" class="cart-sub">the isle of six houses</text></g>
       <g class="compass" transform="translate(905 1210)"><circle r="34"/><path d="M0 -46L8 0L0 46L-8 0Z"/><path d="M-46 0L0 -6L46 0L0 6Z" class="ew"/><text y="-52">N</text></g>
@@ -2682,7 +3213,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
           </dl>
           <p class="objective"><span class="eyebrow">Your charge</span> Take <b>${esc(M.site(c.target).name)}</b> and hold it, with ${c.landsToWin || OB.Camp.LANDS_TO_WIN} lands under your banner when a season ends, before the second winter is out.${c.owner[c.target] === 'player' ? ` <span class="badge">${esc(M.site(c.target).name)} is yours</span>` : ''}</p>
         </header>
-        <div class="war-map" id="war-map">${mapSVG(c, { sel })}</div>
+        <div class="war-map" id="war-map">${mapSVG(c, { sel, fx: ui.fx })}${weatherHTML(c)}</div>
         <div class="war-panel">${panelHTML(s, sel, st)}</div>
         <div class="war-foot">
           <div class="legend">${Object.entries(M.HOUSES).filter(([k]) => k !== 'wild').map(([k, h]) => `<span><i style="--house:${h.color}"></i>${esc(k === 'player' ? 'You' : h.short)}${k !== 'player' && OB.Camp.allied(c, 'player', k) ? ' (ally)' : ''}</span>`).join('')}</div>
@@ -2690,7 +3221,9 @@ Three people have drunk. One of them lit a hayrick with a word.`,
         </div>
       </section>
       <div id="modal-root"></div>`;
+    ui.fx = null;
     $app.querySelector('#war-map').onclick = e => {
+      if (ui.animating) return;
       const p = e.target.closest('[data-id]');
       if (!p) return;
       onTerritory(p.dataset.id);
@@ -2756,10 +3289,65 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     if (p) p.insertAdjacentHTML('afterbegin', `<p class="notice">${esc(text)}</p>`);
   }
 
+  function weatherHTML(c) {
+    const season = OB.Camp.SEASONS[(c.season - 1) % 4].toLowerCase();
+    const n = season === 'winter' ? 40 : season === 'summer' ? 10 : 18;
+    let out = '';
+    for (let i = 0; i < n; i++) {
+      out += `<i style="left:${(Math.random() * 100).toFixed(1)}%;animation-delay:${(-Math.random() * 12).toFixed(2)}s;animation-duration:${(7 + Math.random() * 7).toFixed(1)}s;--drift:${(Math.random() * 80 - 40).toFixed(0)}px;--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></i>`;
+    }
+    return `<div class="weather w-${season}" aria-hidden="true">${out}</div>`;
+  }
+
+  // Animate marches and battles on the current map, then call done().
+  // moves: [{ from, to, kind: 'attack' | 'move', taken, house }]
+  function animateMoves(moves, done, banner) {
+    const svg = $app.querySelector('#war-map svg');
+    if (!svg || REDUCE || !moves.length && !banner) { done(); return; }
+    ui.animating = true;
+    // bring the map into view so the player sees the armies move
+    const box = svg.getBoundingClientRect();
+    const offscreen = box.top < 0 || box.bottom > window.innerHeight;
+    if (offscreen) {
+      try { $app.querySelector('#war-map').scrollIntoView({ behavior: 'smooth', block: box.height > window.innerHeight ? 'start' : 'center' }); } catch (e) { /* ignore */ }
+      setTimeout(() => { ui.animating = false; animateMoves(moves, done, banner); }, 450);
+      return;
+    }
+    const NS = 'http://www.w3.org/2000/svg';
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'fx-layer');
+    let html = '';
+    moves.forEach((m, i) => {
+      const A = M.site(m.from), B = M.site(m.to);
+      const mx = (A.x + B.x) / 2 + (B.y - A.y) * 0.18, my = (A.y + B.y) / 2 - (B.x - A.x) * 0.18;
+      const d = `M${A.x} ${A.y}Q${mx.toFixed(0)} ${my.toFixed(0)} ${B.x} ${B.y}`;
+      const col = m.house === 'player' ? 'var(--lapis)' : M.HOUSES[m.house] ? M.HOUSES[m.house].color : 'var(--rubric)';
+      const delay = i * 0.25;
+      html += `<path d="${d}" class="march-line ${m.kind}" style="stroke:${col};animation-delay:${delay}s"/>
+        <circle r="13" class="march-token" style="fill:${col}"><animateMotion dur="0.9s" begin="${delay}s" fill="freeze" path="${d}"/></circle>`;
+      if (m.kind === 'attack') {
+        html += `<g class="clash" transform="translate(${B.x} ${B.y})" style="animation-delay:${delay + 0.85}s">
+          <circle r="30" class="clash-ring"/>${[0, 1, 2, 3, 4].map(k => `<circle r="10" class="clash-smoke" style="--a:${k * 72}deg"/>`).join('')}
+          <path d="M-18-18L18 18M18-18L-18 18" class="swords"/>${m.taken ? '<circle r="40" class="clash-ring taken"/>' : ''}</g>`;
+      }
+    });
+    g.innerHTML = html;
+    svg.appendChild(g);
+    let banEl = null;
+    if (banner) {
+      banEl = document.createElement('div');
+      banEl.className = 'season-sweep';
+      banEl.innerHTML = `<span>${esc(banner)}</span>`;
+      $app.querySelector('#war-map').appendChild(banEl);
+    }
+    const total = moves.length ? 0.9 + (moves.length - 1) * 0.25 + (moves.some(m => m.kind === 'attack') ? 0.9 : 0.15) : 0;
+    setTimeout(() => { ui.animating = false; done(); }, Math.max(total * 1000, banner ? 1700 : 0));
+  }
+
   function panelAction(act) {
     const s = S(), id = ui.sel;
-    if (act === 'recruit') OB.Camp.recruit(s, id);
-    if (act === 'fortify') OB.Camp.fortify(s, id);
+    if (act === 'recruit' && OB.Camp.recruit(s, id)) ui.fx = { bump: id, text: '+' + OB.Camp.RECRUIT_N };
+    if (act === 'fortify' && OB.Camp.fortify(s, id)) ui.fx = { bump: id, text: 'walls' };
     if (act === 'ride') OB.Camp.ride(s, id);
     OB.save(); renderCampaign();
   }
@@ -2788,8 +3376,12 @@ Three people have drunk. One of them lit a hayrick with a word.`,
       </div>`);
     el.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
       const n = +b.dataset.n;
-      if (n > 0) { OB.Camp.move(s, from, to, n); ui.sel = to; OB.save(); }
-      closeModal(); renderCampaign();
+      closeModal();
+      if (n > 0) {
+        animateMoves([{ from, to, kind: 'move', house: 'player' }], () => {
+          OB.Camp.move(s, from, to, n); ui.sel = to; ui.fx = { bump: to, text: '+' + n }; OB.save(); renderCampaign();
+        });
+      }
     });
   }
 
@@ -2836,13 +3428,14 @@ Three people have drunk. One of them lit a hayrick with a word.`,
         if (duelResult === 'lost') c.knightWounded = 2;
         if (r.taken) { c.taken.push(to); add('renown', to === c.target ? 2 : 1); ui.sel = to; if (knight) c.knight = to; }
         OB.save();
-        renderCampaign();
-        showBattleReport(r);
+        const reveal = () => { ui.fx = r.taken ? { taken: to } : null; renderCampaign(); showBattleReport(r); };
+        if ($app.querySelector('#war-map svg')) { closeModal(); animateMoves([{ from, to, kind: 'attack', house: 'player', taken: r.taken }], reveal); }
+        else reveal();
       };
       if (duel) {
         closeModal();
         const host = $app.querySelector('.war');
-        runDuel(host, 'champion', { foeName: CHAMPIONS[defHouse], chapter: `Before the walls of ${M.site(to).name}` }, won => fight(won ? 'won' : 'lost'));
+        runDuel(host, 'champion', { foeName: CHAMPIONS[defHouse], chapter: `Before the walls of ${M.site(to).name}` }, won => { renderCampaign(); fight(won ? 'won' : 'lost'); });
       } else { fight(null); }
     });
   }
@@ -2863,11 +3456,14 @@ Three people have drunk. One of them lit a hayrick with a word.`,
 
   function endSeason() {
     const s = S(), c = s.camp;
+    if (ui.animating) return;
+    closeModal();
     const res = OB.Camp.endSeason(s);
     c.lastIncome = res.income;
     c.phase = 'dispatch';
     OB.save();
-    renderCampaign();
+    const moves = res.notes.filter(n => n.from).map(n => ({ from: n.from, to: n.to, kind: 'attack', house: n.house, taken: n.taken }));
+    animateMoves(moves, () => { ui.fx = { lost: (res.notes.find(n => n.mine && n.taken) || {}).to }; renderCampaign(); }, OB.Camp.seasonLabel(c));
   }
 
   function showDispatches() {
@@ -2896,7 +3492,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     if (!e) { c.phase = 'orders'; c.pendingEvent = null; return; }
     const choices = OB.eventChoices(e, s);
     const el = modal(`
-      <div class="miniature small">${OB.glyph(e.art)}</div>
+      ${OB.vignette(e.art, 'small')}
       <p class="eyebrow">A story of the season</p>
       <h3>${esc(e.title)}</h3>
       <div class="prose">${prose(OB.text(e.text), false)}</div>
@@ -2942,7 +3538,7 @@ Three people have drunk. One of them lit a hayrick with a word.`,
     $app.innerHTML = `
       <article class="leaf end">
         <header class="folio"><span>End of Volume I</span></header>
-        <div class="miniature">${OB.glyph('crown')}</div>
+        ${OB.vignette('crown')}
         <h2 class="end-title">The Chronicle of Ser ${esc(s.name)}</h2>
         <ol class="life">${s.log.map(l => `<li>${esc(l)}</li>`).join('')}</ol>
         <div class="tally">
