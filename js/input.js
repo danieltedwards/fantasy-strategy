@@ -71,7 +71,10 @@ export class Input {
     const setKnob = () => { knob.style.transform = `translate(${this.stick.x * R}px, ${this.stick.z * R}px)`; };
     const move = t => {
       const r = pad.getBoundingClientRect();
-      let x = (t.clientX - (r.left + r.width / 2)) / R, z = (t.clientY - (r.top + r.height / 2)) / R;
+      const dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      // when the game is drawn turned 90°, screen right is the game's up
+      const rot = document.body.classList.contains('rot');
+      let x = (rot ? dy : dx) / R, z = (rot ? -dx : dy) / R;
       const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
       this.stick.x = x; this.stick.z = z; setKnob();
     };

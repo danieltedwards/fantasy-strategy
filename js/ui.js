@@ -58,7 +58,7 @@ export class UI {
         const d = Math.hypot(at.x - p.x, at.z - p.z);
         $('#obj-dist').textContent = d > 8 ? `${Math.round(d)} paces` : '';
         tmp.set(at.x, g.heightAt(at.x, at.z) + 5, at.z).project(g.camera);
-        const w = innerWidth, h = innerHeight;
+        const w = g.vw, h = g.vh;
         let sx = (tmp.x + 1) / 2 * w, sy = (1 - tmp.y) / 2 * h;
         const behind = tmp.z > 1;
         const m = 36;
@@ -290,8 +290,8 @@ export class UI {
     c.beginPath(); c.arc(X(p.x), Z(p.z), 6, 0, 7); c.fill(); c.stroke();
     cv.onclick = e => {
       if (S.act < 2) return;
-      const r = cv.getBoundingClientRect();
-      const mx = (e.clientX - r.left) / r.width * 400, my = (e.clientY - r.top) / r.height * 520;
+      // offsetX/Y are in the canvas's own (unrotated) coordinates
+      const mx = e.offsetX / cv.clientWidth * 400, my = e.offsetY / cv.clientHeight * 520;
       for (const s of SITES) {
         if (s.wild || S.terr[s.id].owner !== 'player') continue;
         if (Math.hypot(X(s.x) - mx, Z(s.z) - my) < 14) { this.close(); g.travel(s.id); return; }

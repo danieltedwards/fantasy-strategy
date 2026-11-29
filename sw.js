@@ -1,6 +1,6 @@
 /* Oathbound service worker: the game works offline once it has been opened.
  * Bump VERSION whenever game files change so players get the new build. */
-const VERSION = 'oathbound-v11';
+const VERSION = 'oathbound-v12';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'vendor/three.module.min.js',
   'js/map.js', 'js/terrain.js', 'js/models.js', 'js/units.js', 'js/conquest.js', 'js/story.js',

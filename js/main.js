@@ -45,20 +45,32 @@ class Game {
     this.raycaster = new THREE.Raycaster(); this.fadeT = 0;
     this.S = null;
     this.conquest = null; this.story = null; this.ui = null;
-    addEventListener('resize', () => this.resize()); this.resize();
+    const re = () => { this.resize(); setTimeout(() => this.resize(), 250); setTimeout(() => this.resize(), 800); };
+    addEventListener('resize', re); addEventListener('orientationchange', re);
+    if (window.visualViewport) visualViewport.addEventListener('resize', re);
+    if (screen.orientation) screen.orientation.addEventListener('change', re);
+    this.resize();
     const unlock = () => { this.audio.init(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
     addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
     addEventListener('visibilitychange', () => { if (document.hidden && this.S && this.player) this.save(); });
   }
 
+  // Phones and tablets play sideways. If the browser is still upright (for
+  // example the phone's rotation lock is on), the whole game is drawn turned
+  // 90°, so turning the phone sideways shows it the right way up.
   resize() {
-    const w = innerWidth, h = innerHeight;
+    const vw = innerWidth, vh = innerHeight;
+    const rot = this.touch && vh > vw;
+    const w = rot ? vh : vw, h = rot ? vw : vh;
+    const b = document.body;
+    b.classList.toggle('rot', rot);
+    b.classList.toggle('land', w > h);
+    b.classList.toggle('compact', w > h && h <= 500);
+    b.style.setProperty('--sw', w + 'px'); b.style.setProperty('--sh', h + 'px'); b.style.setProperty('--vw0', vw + 'px');
+    this.vw = w; this.vh = h; this.rotated = rot;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 55 : 40;
-    // phones and tablets play sideways
-    this.mustRotate = this.touch && h > w;
-    document.getElementById('rotate').hidden = !this.mustRotate;
     this.camera.updateProjectionMatrix();
   }
 
@@ -346,7 +358,7 @@ class Game {
       if (this.S.rank > this.lastRank) { this.S.points = (this.S.points || 0) + 2; this.ui.toast('New rank: +2 attribute points'); }
       this.lastRank = this.S.rank;
     }
-    if (this.paused === 0 && this.S && this.player && !this.mustRotate) {
+    if (this.paused === 0 && this.S && this.player) {
       this.time += dt;
       this.S.playTime = (this.S.playTime || 0) + dt;
       const p = this.player;
@@ -374,7 +386,7 @@ class Game {
     this.terrainFx.seaTex.offset.y = (performance.now() / 55000) % 1;
     this.updateCamera(dt);
     if (this.ui && this.player) this.ui.update(dt);
-    this.fx.update(dt, innerWidth, innerHeight);
+    this.fx.update(dt, this.vw, this.vh);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -407,7 +419,7 @@ class Game {
       return;
     }
     const p = this.player;
-    const z = this.camZoom * (innerWidth < innerHeight ? 1.25 : 1);
+    const z = this.camZoom * (this.vw < this.vh ? 1.25 : 1);
     if (this.scene.fog.near !== Math.round(70 * z)) { this.scene.fog.near = Math.round(70 * z); this.scene.fog.far = Math.round(165 * z); cam.far = 420; cam.updateProjectionMatrix(); }
     const y = heightAt(p.x, p.z);
     if (!this.camFocus || this.snapCamera) this.camFocus = new THREE.Vector3(p.x, y, p.z);
