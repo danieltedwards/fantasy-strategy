@@ -1,0 +1,402 @@
+// Oathbound — boot, game state, the main loop, camera, saving.
+import * as THREE from 'three';
+import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN } from './terrain.js';
+import { Player, Unit, FX } from './units.js';
+import { Conquest, HOUSES, HOLDING, houseColor } from './conquest.js';
+import { Story, RANKS } from './story.js';
+import { UI } from './ui.js';
+import { Input } from './input.js';
+import { Audio } from './audio.js';
+
+const SAVE_KEY = 'oathbound.v2';
+const PLAYER_COLOR = 0x2446a6;
+const CHAMPIONS = { halloran: 'Ser Lyle of the Bell', thorne: 'Ser Hask the Wall', corvane: 'Ser Odo Reedwater', merrow: 'Ser Gaspard Salt', ostry: 'The Ash Warden', dunmore: 'Ser Pell Ironside' };
+
+class Game {
+  constructor() {
+    this.canvas = document.getElementById('view');
+    this.touch = matchMedia('(pointer: coarse)').matches;
+    document.body.classList.toggle('touch', this.touch);
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.touch, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.touch ? 1.5 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x9fc4d6);
+    this.scene.fog = new THREE.Fog(0x9fc4d6, 70, 160);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
+    const hemi = new THREE.HemisphereLight(0xf2ecd8, 0x4a5a3a, 1.15); this.scene.add(hemi);
+    this.sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(this.touch ? 1024 : 2048, this.touch ? 1024 : 2048);
+    const sc = this.sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 160;
+    this.sun.shadow.bias = -0.0008;
+    this.scene.add(this.sun); this.scene.add(this.sun.target);
+    this.terrainFx = buildTerrain(this.scene);
+    this.heightAt = heightAt;
+
+    this.input = new Input(); this.input.bindCanvas(this.canvas); this.input.bindTouch(document.getElementById('touch'));
+    this.audio = new Audio();
+    this.fx = new FX(this.scene, this.camera, document.getElementById('ftext'));
+    this.units = []; this.arrows = []; this.interacts = [];
+    this.time = 0; this.paused = 0; this.shakeT = 0;
+    this.S = null;
+    this.conquest = null; this.story = null; this.ui = null;
+    addEventListener('resize', () => this.resize()); this.resize();
+    const unlock = () => { this.audio.init(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+    addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+    addEventListener('visibilitychange', () => { if (document.hidden && this.S && this.player) this.save(); });
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 55 : 42;
+    this.camera.updateProjectionMatrix();
+  }
+
+  // ---------------------------------------------------------------- state
+  static fresh(name) {
+    return {
+      v: 2, name, act: 1, rank: 0, quest: 'start', patron: null, vow: null,
+      gold: 20, xp: 0, stats: { level: 1, sword: 0, armor: 0, shield: 0, boots: 0 },
+      terr: Conquest.initial(), flags: {}, followers: 0, warOn: false, chron: [], kills: 0, renown: 0, playTime: 0, pos: null, bands: []
+    };
+  }
+  save() {
+    if (!this.S || !this.player) return;
+    this.S.pos = { x: this.player.x, z: this.player.z };
+    this.S.followers = this.followers().length;
+    this.S.bands = this.conquest.serialiseBands();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.S)); } catch (e) { /* storage unavailable */ }
+  }
+  static loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+
+  start(S) {
+    this.S = S;
+    this.conquest = new Conquest(this);
+    this.story = new Story(this);
+    this.ui = new UI(this);
+    this.conquest.refreshFlags();
+    const start = S.pos || { x: siteById.brackwater.x, z: siteById.brackwater.z + 12 };
+    this.player = new Player(this, { x: start.x, z: start.z });
+    this.units.push(this.player);
+    this.applyStats(true);
+    if (S.patron) this.setPatronLook();
+    if (S.act >= 4) { world.crownOpen = true; this.terrainFx.glow.intensity = 4; }
+    this.conquest.restoreBands(S.bands);
+    for (let i = 0; i < (S.followers || 0); i++) this.addFollower(true);
+    if (S.quest === 'start' && !S.pos) this.story.begin('start'); else this.story.resume();
+    document.getElementById('hud').hidden = false;
+    document.getElementById('touch').hidden = !this.touch;
+    this.saveT = 15;
+  }
+
+  // ---------------------------------------------------------------- rules
+  hostile(a, b) {
+    const ta = a.team, tb = b.team;
+    if (ta === tb) return false;
+    if (ta === 'npc' || tb === 'npc' || ta === 'dummy' || tb === 'dummy') return false;
+    const special = t => ['bandit', 'arena', 'spar', 'emberguard', 'wyrm'].includes(t);
+    if (special(ta) || special(tb)) {
+      const other = special(ta) ? tb : ta;
+      if (other === 'player') return true;
+      return (ta === 'bandit' || tb === 'bandit' || ta === 'wyrm' || tb === 'wyrm') && !special(other);
+    }
+    if ((ta === 'player' || tb === 'player') && this.S.act < 2) return false;
+    return this.conquest.hostileHouses(ta, tb);
+  }
+  playerColor() { return PLAYER_COLOR; }
+  holdingId() { return this.S.patron ? HOLDING[this.S.patron] : null; }
+  championName(h) { return CHAMPIONS[h] || 'Champion'; }
+  setPatronLook() { this.player.setLook(PLAYER_COLOR); const trim = houseColor(this.S.patron); this.player.mesh.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHex() === 0xd6aa4a) { o.material = o.material.clone(); o.material.color.setHex(trim); } }); }
+  chron(line) { (this.S.chron = this.S.chron || []).push(line); }
+  xpNext() { return 60 + (this.S.stats.level - 1) * 45; }
+  followers() { return this.units.filter(u => u.follow && u.alive && u.state !== 'dead' && !u.isEdric); }
+  followerCap() { return 2 + this.S.rank * 2; }
+
+  applyStats(heal) {
+    const st = this.S.stats, p = this.player;
+    p.max = 100 + st.armor * 20 + (st.level - 1) * 8;
+    p.staminaMax = 100 + st.shield * 20;
+    if (heal) { p.hp = p.max; p.stamina = p.staminaMax; }
+  }
+
+  addGold(n, why) {
+    this.S.gold += n;
+    this.audio.play('coin');
+    if (this.player) this.fx.text(this.player.x, 3.2, this.player.z, `+${n} gold`, '#ffd24a', 0.9);
+    if (why) this.ui.toast(`${why}: +${n} gold`);
+  }
+  addXP(n) {
+    const S = this.S;
+    S.xp += n;
+    while (S.xp >= this.xpNext()) {
+      S.xp -= this.xpNext();
+      S.stats.level++;
+      this.applyStats(true);
+      this.ui.banner(`Level ${S.stats.level}!`);
+      this.audio.play('level');
+      this.fx.ring(this.player.x, this.player.z, 4, 0xffd24a);
+    }
+  }
+
+  addFollower(silent) {
+    const p = this.player;
+    const n = this.followers().length;
+    const u = new Unit(this, 'follower', { team: 'player', x: p.x - 2 + Math.random() * 4, z: p.z - 2 + Math.random() * 4, color: PLAYER_COLOR, follow: true, slot: n + 1, look: { trim: this.S.patron ? houseColor(this.S.patron) : 0xd6aa4a } });
+    this.units.push(u);
+    if (!silent) { this.ui.toast('A man-at-arms joins you.'); this.audio.play('horn'); }
+    return u;
+  }
+
+  musterAction(id, a) {
+    const S = this.S, t = S.terr[id];
+    if (a === 'rest') { this.player.hp = this.player.max; this.player.stamina = this.player.staminaMax; this.followers().forEach(f => f.hp = f.max); if (S.flags.edricDown) { S.flags.edricDown = false; this.story.edric(); this.ui.toast('Ser Edric is back on his feet.'); } this.ui.toast('You rest by your banner.'); }
+    if (a === 'recruit' && S.gold >= 30 && this.followers().length < this.followerCap()) { S.gold -= 30; this.addFollower(); }
+    if (a === 'reinforce' && S.gold >= 25) { S.gold -= 25; t.garrison += 3; const sh = this.conquest.sh[id]; if (sh.live) { this.conquest.despawnGarrison(id); this.conquest.spawnGarrison(id); } this.ui.toast(`${siteById[id].name}: garrison ${t.garrison}`); }
+    if (a === 'fortify' && S.gold >= 60 && t.fort < 2) { S.gold -= 60; t.fort++; this.ui.toast(`${siteById[id].name}'s walls are stronger.`); }
+    this.audio.play('coin');
+    this.save();
+  }
+  upgrade(k, cost) {
+    const S = this.S;
+    if (S.gold < cost || S.stats[k] >= 5) return;
+    S.gold -= cost; S.stats[k]++;
+    this.applyStats(false);
+    if (k === 'armor') this.player.hp = Math.min(this.player.max, this.player.hp + 20);
+    this.audio.play('level');
+    this.ui.toast(`${{ sword: 'Sword', armor: 'Armour', shield: 'Shield', boots: 'Boots' }[k]} improved!`);
+    this.save();
+  }
+
+  // ---------------------------------------------------------------- events
+  onKill(u, killer) {
+    const p = this.player;
+    if (u.isEdric) { this.S.flags.edricDown = true; this.ui.toast('Ser Edric is wounded and leaves the field. Rest at a banner to bring him back.'); return; }
+    if (u.team === 'player') return;
+    const near = Math.hypot(u.x - p.x, u.z - p.z) < 30;
+    if (killer && (killer.team === 'player') || near) {
+      const c = u.cfg || {};
+      if (c.xp) this.addXP(c.xp);
+      if (c.gold) { const gld = Math.round(c.gold * (0.6 + Math.random() * 0.8)); this.S.gold += gld; this.fx.text(u.x, 2.2, u.z, `+${gld}`, '#ffd24a', 0.8); this.audio.play('coin'); }
+      this.S.kills = (this.S.kills || 0) + 1;
+    }
+    if (u.isLeader && u.terr) { const t = this.S.terr[u.terr]; if (t) { if (u.kind === 'champion') { t.champion = false; this.ui.banner(`${u.name} has fallen!`); } else t.captain = false; } }
+    this.story.onKill(u);
+  }
+  onYield(u) { this.story.onYield(u); }
+  onPlayerDown() {
+    if (this.story.onPlayerDown()) return;
+    const S = this.S;
+    this.pauseWorld(true);
+    const lost = Math.floor(S.gold * 0.2);
+    S.gold -= lost;
+    setTimeout(() => {
+      const mine = this.conquest.owned('player');
+      let best = siteById.brackwater;
+      if (mine.length) best = mine.map(id => siteById[id]).sort((a, b) => Math.hypot(a.x - this.player.x, a.z - this.player.z) - Math.hypot(b.x - this.player.x, b.z - this.player.z))[0];
+      this.player.state = 'idle'; this.player.rig.rotation.x = 0; this.applyStats(true);
+      this.placePlayer(best.x, best.z + 8);
+      this.pauseWorld(false);
+      this.ui.toast(`You wake at ${best.name}. You lost ${lost} gold.`);
+    }, 1400);
+    this.ui.banner('You have fallen');
+    this.audio.play('lost');
+  }
+  onCapture(id, prev, house) {
+    this.ui.dirty = true;
+    const name = siteById[id].name;
+    if (house === 'player') {
+      this.ui.banner(`${name} is yours!`);
+      this.audio.play('capture');
+      this.addXP(50);
+      this.addGold(15 + siteById[id].income * 5);
+      if (!this.S.flags['took_' + id]) { this.S.flags['took_' + id] = true; this.chron(`Took ${name}${prev && HOUSES[prev] ? ' from ' + HOUSES[prev].name : ''}.`); }
+      this.save();
+    } else if (prev === 'player') {
+      this.ui.toast(`${name} has fallen to ${HOUSES[house].name}!`);
+      this.audio.play('lost');
+    }
+    this.story.onCapture(id, prev, house);
+  }
+
+  placePlayer(x, z) {
+    const p = this.player;
+    p.x = x; p.z = z; p.kb = { x: 0, z: 0 };
+    this.units.filter(u => u.follow).forEach((u, i) => { u.x = x - 2 + (i % 3) * 2; u.z = z - 3 - Math.floor(i / 3) * 2; });
+    this.snapCamera = true;
+  }
+  travel(id) {
+    const s = siteById[id];
+    const busy = this.units.some(u => u.alive && u.state !== 'dead' && this.hostile(this.player, u) && u.dist(this.player) < 18);
+    if (busy) { this.ui.toast('You cannot ride away in the middle of a fight.'); return; }
+    this.ui.caption([`You ride for ${s.name}...`]).then(() => {});
+    setTimeout(() => this.placePlayer(s.x, s.z + 8), 50);
+  }
+
+  // projectiles
+  shootArrow(from, target) {
+    const lead = 0.25;
+    const tx = target.x + (target.x - (target.px ?? target.x)) * 0, tz = target.z;
+    const a = Math.atan2(tx - from.x, tz - from.z);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.1), new THREE.MeshBasicMaterial({ color: 0x3a2a1a }));
+    m.position.set(from.x, heightAt(from.x, from.z) + 1.6, from.z); m.rotation.y = a;
+    this.scene.add(m);
+    this.arrows.push({ m, x: from.x, z: from.z, vx: Math.sin(a) * 20, vz: Math.cos(a) * 20, life: 1.2, from, dmg: from.cfg.dmg });
+    this.audio.play('arrow');
+  }
+  updateArrows(dt) {
+    for (let i = this.arrows.length - 1; i >= 0; i--) {
+      const ar = this.arrows[i];
+      ar.x += ar.vx * dt; ar.z += ar.vz * dt; ar.life -= dt;
+      ar.m.position.set(ar.x, heightAt(ar.x, ar.z) + 1.4, ar.z);
+      let hit = false;
+      for (const u of this.units) {
+        if (!u.alive || u.state === 'dead' || !this.hostile(ar.from, u)) continue;
+        if (Math.hypot(u.x - ar.x, u.z - ar.z) < 0.9 * (u.cfg.scale || 1)) { u.hurt(ar.dmg, ar.from); hit = true; break; }
+      }
+      if (hit || ar.life <= 0) { this.scene.remove(ar.m); ar.m.geometry.dispose(); this.arrows.splice(i, 1); }
+    }
+  }
+
+  // ---------------------------------------------------------------- interactions
+  addInteract(it) { this.interacts = this.interacts.filter(x => x.id !== it.id); this.interacts.push(it); }
+  removeInteract(id) { this.interacts = this.interacts.filter(x => x.id !== id); }
+  findInteract() {
+    const p = this.player;
+    let best = null, bd = 1e9;
+    for (const it of this.interacts) {
+      const u = it.unit; if (!u || !u.alive) continue;
+      const d = Math.hypot(u.x - p.x, u.z - p.z);
+      if (d < 3.6 && d < bd) { bd = d; best = it; }
+    }
+    if (!best && this.S.act >= 2) {
+      for (const id of this.conquest.owned('player')) {
+        const s = siteById[id];
+        const d = Math.hypot(s.x - p.x, s.z - p.z);
+        if (d < 6 && d < bd) { bd = d; best = { id: 'muster', label: 'Muster', use: () => this.ui.openMuster(id) }; }
+      }
+    }
+    return best;
+  }
+
+  pauseWorld(on) { this.paused = Math.max(0, this.paused + (on ? 1 : -1)); this.input.enabled = this.paused === 0; }
+  shake(s) { this.shakeT = Math.max(this.shakeT, s); }
+
+  // ---------------------------------------------------------------- loop
+  tick(dt) {
+    this.input.poll();
+    const inp = this.input.state;
+    if (this.S && this.player) {
+      if (inp.mapPressed) this.ui.openMap();
+      if (inp.pausePressed) this.ui.modalOpen ? this.ui.close() : this.ui.openPause();
+    }
+    if (this.paused === 0 && this.S && this.player) {
+      this.time += dt;
+      this.S.playTime = (this.S.playTime || 0) + dt;
+      const p = this.player;
+      const hpBefore = p.hp;
+      for (const u of this.units.slice()) if (u.alive) u.update(dt);
+      this.units = this.units.filter(u => u.alive);
+      if (p.hp < hpBefore) { this.lastHurt = this.time; }
+      // regeneration out of combat, faster by your own banners
+      if (p.state !== 'dead' && this.time - (this.lastHurt || -99) > 5) {
+        const home = this.S.act >= 2 && this.conquest.owned('player').some(id => Math.hypot(siteById[id].x - p.x, siteById[id].z - p.z) < 14);
+        p.hp = Math.min(p.max, p.hp + dt * (home ? 14 : 2.5));
+      }
+      this.separate();
+      this.updateArrows(dt);
+      this.conquest.update(dt);
+      this.story.update(dt);
+      this.nearInteract = this.findInteract();
+      if (inp.usePressed && this.nearInteract) this.nearInteract.use();
+      this.saveT -= dt;
+      if (this.saveT <= 0) { this.saveT = 15; this.save(); }
+    } else if (this.S) {
+      for (const sh of Object.values(this.conquest.sh)) {}
+    }
+    this.terrainFx.seaTex.offset.x = (performance.now() / 40000) % 1;
+    this.terrainFx.seaTex.offset.y = (performance.now() / 55000) % 1;
+    this.updateCamera(dt);
+    if (this.ui && this.player) this.ui.update(dt);
+    this.fx.update(dt, innerWidth, innerHeight);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  separate() {
+    const us = this.units;
+    for (let i = 0; i < us.length; i++) {
+      const a = us[i]; if (a.state === 'dead' || a.cfg.dummy || a.kind === 'wyrm') continue;
+      for (let j = i + 1; j < us.length; j++) {
+        const b = us[j]; if (b.state === 'dead' || b.cfg.dummy || b.kind === 'wyrm') continue;
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+        const min = 0.75 * ((a.cfg.scale || 1) + (b.cfg.scale || 1));
+        if (d > 0 && d < min) {
+          const push = (min - d) / 2, nx = dx / d, nz = dz / d;
+          if (!a.isPlayer) a.tryMove(-nx * push, -nz * push); else a.tryMove(-nx * push * 0.3, -nz * push * 0.3);
+          if (!b.isPlayer) b.tryMove(nx * push, nz * push); else b.tryMove(nx * push * 0.3, nz * push * 0.3);
+        }
+      }
+    }
+  }
+
+  updateCamera(dt) {
+    const cam = this.camera;
+    if (!this.player) {
+      // title: a slow flight around the island
+      const t = performance.now() / 1000 * 0.05;
+      cam.position.set(Math.sin(t) * 190, 120, Math.cos(t) * 230);
+      cam.lookAt(0, 0, 0);
+      this.sun.position.set(80, 140, 60); this.sun.target.position.set(0, 0, 0);
+      this.scene.fog.near = 260; this.scene.fog.far = 520; cam.far = 700; cam.updateProjectionMatrix();
+      return;
+    }
+    if (this.scene.fog.near !== 70) { this.scene.fog.near = 70; this.scene.fog.far = 160; cam.far = 400; cam.updateProjectionMatrix(); }
+    const p = this.player;
+    const portrait = innerWidth < innerHeight;
+    const dist = portrait ? 1.25 : 1;
+    const y = heightAt(p.x, p.z);
+    const tx = p.x, ty = y + 22 * dist, tz = p.z + 16 * dist;
+    const k = this.snapCamera ? 1 : Math.min(1, dt * 6);
+    this.snapCamera = false;
+    cam.position.x += (tx - cam.position.x) * k;
+    cam.position.y += (ty - cam.position.y) * k;
+    cam.position.z += (tz - cam.position.z) * k;
+    if (this.shakeT > 0) { this.shakeT -= dt; const s = this.shakeT * 1.4; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; }
+    cam.lookAt(cam.position.x, cam.position.y - 22 * dist, cam.position.z - 16 * dist + 1.5);
+    this.sun.position.set(p.x + 30, y + 60, p.z + 20);
+    this.sun.target.position.set(p.x, y, p.z);
+  }
+}
+
+// ---------------------------------------------------------------- boot
+const game = new Game();
+window.OATH = game;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  game.tick(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.getElementById('loading').remove();
+
+const save = Game.loadSave();
+const ui0 = new UI(game);
+// test hook: ?jump=act2|act3|act4&patron=thorne starts partway through
+const params = new URLSearchParams(location.search);
+function freshFor(name) {
+  const S = Game.fresh(name), jump = params.get('jump');
+  if (!jump) return S;
+  const patron = params.get('patron') || 'thorne';
+  Object.assign(S, { patron, act: 2, rank: 1, warOn: true, quest: 'holding', gold: 300, vow: 'truth', flags: { introShown: true, edricJoined: true } });
+  S.stats.level = 5;
+  S.terr[HOLDING[patron]] = { owner: 'player', garrison: 5, fort: 0 };
+  const h = siteById[HOLDING[patron]]; S.pos = { x: h.x, z: h.z + 10 };
+  if (jump === 'act3' || jump === 'act4') { S.act = 3; S.rank = 2; S.quest = 'seats'; S.stats.level = 9; S.stats.sword = 3; S.stats.armor = 3; }
+  if (jump === 'act4') { S.act = 4; S.rank = 3; S.quest = 'wyrm'; S.stats.level = 14; S.stats.sword = 5; S.stats.armor = 5; S.stats.shield = 4; S.pos = { x: CROWN.x, z: CROWN.z + 60 }; }
+  return S;
+}
+ui0.title(!!save, name => { game.audio.init(); game.start(freshFor(name)); }, () => { game.audio.init(); game.start(save); });

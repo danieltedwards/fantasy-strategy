@@ -1,10 +1,10 @@
 /* Oathbound service worker: the game works offline once it has been opened.
  * Bump VERSION whenever game files change so players get the new build. */
-const VERSION = 'oathbound-v3';
+const VERSION = 'oathbound-v10';
 const CORE = [
-  './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/anim.css',
-  'js/map.js', 'js/engine.js', 'js/glyphs.js', 'js/vignettes.js', 'js/duel.js', 'js/joust.js', 'js/campaign.js',
-  'js/story-act1.js', 'js/story-act2.js', 'js/events.js', 'js/ui.js',
+  './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'vendor/three.module.min.js',
+  'js/map.js', 'js/terrain.js', 'js/models.js', 'js/units.js', 'js/conquest.js', 'js/story.js',
+  'js/ui.js', 'js/input.js', 'js/audio.js', 'js/main.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 

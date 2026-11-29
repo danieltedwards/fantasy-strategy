@@ -1,11 +1,11 @@
 {
   "name": "Oathbound",
   "short_name": "Oathbound",
-  "description": "A choose-your-path medieval fantasy chronicle and war for the isle of Hallowmere.",
+  "description": "Fight and conquer your way from squire to king of the isle of Hallowmere.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#231d15",
   "theme_color": "#231d15",
   "icons": [

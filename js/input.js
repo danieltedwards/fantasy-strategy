@@ -1,0 +1,83 @@
+// Oathbound — keyboard, mouse and touch input, merged into one state object.
+export class Input {
+  constructor() {
+    this.keys = new Set();
+    this.state = { mx: 0, mz: 0, attackPressed: false, rollPressed: false, usePressed: false, block: false, sprint: false };
+    this.pressed = { attack: false, roll: false, use: false, map: false, pause: false };
+    this.stick = { x: 0, z: 0, id: null };
+    this.touchBlock = false; this.mouseBlock = false;
+    this.enabled = true;
+    addEventListener('keydown', e => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const k = e.key.toLowerCase();
+      if (!this.keys.has(k)) {
+        if (k === 'j') this.pressed.attack = true;
+        if (k === ' ' || k === 'l') this.pressed.roll = true;
+        if (k === 'e' || k === 'enter') this.pressed.use = true;
+        if (k === 'm' || k === 'tab') this.pressed.map = true;
+        if (k === 'escape' || k === 'p') this.pressed.pause = true;
+      }
+      this.keys.add(k);
+      if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
+    });
+    addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+    addEventListener('blur', () => { this.keys.clear(); this.mouseBlock = false; });
+  }
+
+  bindCanvas(canvas) {
+    canvas.addEventListener('mousedown', e => {
+      if (e.button === 0) this.pressed.attack = true;
+      if (e.button === 2) this.mouseBlock = true;
+    });
+    addEventListener('mouseup', e => { if (e.button === 2) this.mouseBlock = false; });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  bindTouch(root) {
+    const pad = root.querySelector('#stick'), knob = root.querySelector('#knob');
+    const R = 48;
+    const setKnob = () => { knob.style.transform = `translate(${this.stick.x * R}px, ${this.stick.z * R}px)`; };
+    const move = t => {
+      const r = pad.getBoundingClientRect();
+      let x = (t.clientX - (r.left + r.width / 2)) / R, z = (t.clientY - (r.top + r.height / 2)) / R;
+      const m = Math.hypot(x, z); if (m > 1) { x /= m; z /= m; }
+      this.stick.x = x; this.stick.z = z; setKnob();
+    };
+    pad.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; this.stick.id = t.identifier; move(t); }, { passive: false });
+    pad.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === this.stick.id) move(t); }, { passive: false });
+    const end = e => { for (const t of e.changedTouches) if (t.identifier === this.stick.id) { this.stick = { x: 0, z: 0, id: null }; setKnob(); } };
+    pad.addEventListener('touchend', end); pad.addEventListener('touchcancel', end);
+    const btn = (sel, down, up) => {
+      const el = root.querySelector(sel);
+      el.addEventListener('touchstart', e => { e.preventDefault(); el.classList.add('down'); down(); }, { passive: false });
+      el.addEventListener('touchend', e => { e.preventDefault(); el.classList.remove('down'); up && up(); }, { passive: false });
+      el.addEventListener('mousedown', e => { e.preventDefault(); down(); });
+      el.addEventListener('mouseup', () => up && up());
+    };
+    btn('#b-attack', () => { this.pressed.attack = true; });
+    btn('#b-roll', () => { this.pressed.roll = true; });
+    btn('#b-block', () => { this.touchBlock = true; }, () => { this.touchBlock = false; });
+    btn('#b-use', () => { this.pressed.use = true; });
+  }
+
+  // called once per frame
+  poll() {
+    const k = this.keys, s = this.state;
+    let mx = 0, mz = 0;
+    if (k.has('a') || k.has('arrowleft')) mx -= 1;
+    if (k.has('d') || k.has('arrowright')) mx += 1;
+    if (k.has('w') || k.has('arrowup')) mz -= 1;
+    if (k.has('s') || k.has('arrowdown')) mz += 1;
+    if (this.stick.id !== null) { mx = this.stick.x; mz = this.stick.z; }
+    const on = this.enabled;
+    s.mx = on ? mx : 0; s.mz = on ? mz : 0;
+    s.attackPressed = on && this.pressed.attack;
+    s.rollPressed = on && this.pressed.roll;
+    s.usePressed = on && this.pressed.use;
+    s.block = on && (k.has('k') || this.mouseBlock || this.touchBlock);
+    s.sprint = on && k.has('shift');
+    s.mapPressed = this.pressed.map;
+    s.pausePressed = this.pressed.pause;
+    this.pressed = { attack: false, roll: false, use: false, map: false, pause: false };
+  }
+}
