@@ -40,7 +40,7 @@ export function makeFigure(opts = {}) {
 
   const head = new THREE.Group(); head.position.y = 1.08; body.add(head);
   if (opts.helm === false) {
-    const face = box(0.42, 0.44, 0.42, SKIN); face.position.y = 0.2; head.add(face);
+    const face = box(0.42, 0.44, 0.42, opts.skin ?? SKIN); face.position.y = 0.2; head.add(face);
     const hair = box(0.46, 0.18, 0.46, opts.hair ?? 0x4a3020); hair.position.y = 0.42; head.add(hair);
     if (opts.hood) { const hd = box(0.52, 0.5, 0.5, opts.hood); hd.position.set(0, 0.26, -0.04); head.add(hd); const f = box(0.36, 0.3, 0.1, SKIN); f.position.set(0, 0.18, 0.22); head.add(f); }
   } else {
@@ -68,6 +68,9 @@ export function makeFigure(opts = {}) {
   } else if (w === 'greatsword') {
     const blade = box(0.14, 0.1, 2.1, STEEL); blade.position.z = 1.2; weapon.add(blade);
     const guard = box(0.6, 0.1, 0.1, trim); guard.position.z = 0.16; weapon.add(guard);
+  } else if (w === 'club') {
+    const haft = box(0.12, 0.12, 1.1, LEATHER); haft.position.z = 0.5; weapon.add(haft);
+    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), mat(0x6a5a48)); head.position.z = 1.15; head.scale.set(1, 1, 1.4); weapon.add(head);
   } else if (w === 'axe') {
     const haft = box(0.07, 0.07, 1.2, LEATHER); haft.position.z = 0.55; weapon.add(haft);
     const headA = box(0.08, 0.45, 0.32, STEEL); headA.position.set(0, 0.12, 1.05); weapon.add(headA);
@@ -150,30 +153,44 @@ function tower(r, h, c = 0xb9b2a4) {
 export function makeStronghold(kind, rng) {
   const g = new THREE.Group();
   const stone = 0xb9b2a4;
+  const cols = [];   // solid shapes in local coordinates: circles and capsules
+  const C = (x, z, r) => cols.push({ t: 'c', x, z, r });
+  const Sg = (ax, az, bx, bz, r) => cols.push({ t: 's', ax, az, bx, bz, r });
   if (kind === 'castle') {
     const R = 11;
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const t = tower(1.8, 7, stone); t.position.set(Math.cos(a) * R, 0, Math.sin(a) * R); g.add(t);
+      C(Math.cos(a) * R, Math.sin(a) * R, 2.0);
     }
     // curtain walls with a gap (the gate) facing +z
     const walls = [[0, -R, 2 * R * 0.72, 0], [R, 0, 2 * R * 0.72, Math.PI / 2], [-R, 0, 2 * R * 0.72, Math.PI / 2]];
     walls.forEach(([x, z, len, rot]) => { const w = box(len, 4.5, 1.2, stone); w.position.set(x, 2.25, z); w.rotation.y = rot; g.add(w); });
-    [-1, 1].forEach(s => { const w = box(R * 0.55, 4.5, 1.2, stone); w.position.set(s * R * 0.62, 2.25, R); g.add(w); });
+    Sg(-R, -R, R, -R, 0.7); Sg(R, -R, R, R, 0.7); Sg(-R, -R, -R, R, 0.7);
+    [-1, 1].forEach(s => { const w = box(R * 0.55, 4.5, 1.2, stone); w.position.set(s * R * 0.62, 2.25, R); g.add(w); Sg(s * R * 0.345, R, s * R, R, 0.7); });
     const keep = box(6, 9, 6, 0xa8a090); keep.position.set(0, 4.5, -5.5); g.add(keep);
+    Sg(-1.2, -5.5, 1.2, -5.5, 3.1);
+    // torches either side of the gate
+    [-1, 1].forEach(s => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.7, 5), new THREE.MeshBasicMaterial({ color: 0xffa040 })); f.position.set(s * R * 0.36, 5.2, R + 0.4); f.userData.torch = true; g.add(f); });
     const kr = new THREE.Mesh(new THREE.ConeGeometry(4.6, 3.4, 4), mat(0x5c3b2e)); kr.position.set(0, 10.7, -5.5); kr.rotation.y = Math.PI / 4; g.add(kr);
   } else {
-    const t = tower(2.2, 8, stone); t.position.set(-6, 0, -6); g.add(t);
+    const t = tower(2.2, 8, stone); t.position.set(-6, 0, -6); g.add(t); C(-6, -6, 2.5);
     // palisade ring with an opening
     for (let i = 0; i < 22; i++) {
       const a = (i / 24) * Math.PI * 2 + Math.PI * 0.6;
       const p = cyl(0.25, 0.3, 2.6, 0x7a5a38, 5); p.position.set(Math.cos(a) * 10, 1.3, Math.sin(a) * 10); g.add(p);
+      const a2 = ((i + 1) / 24) * Math.PI * 2 + Math.PI * 0.6;
+      C(Math.cos(a) * 10, Math.sin(a) * 10, 0.38); void a2;
     }
     for (let i = 0; i < 4; i++) {
       const a = rng() * Math.PI * 2, r = 5 + rng() * 3;
       if (Math.abs(Math.sin(a)) > 0.9 && Math.cos(a) > 0) continue;
-      const h = house(2 + rng() * 1.5, 2 + rng(), 0xe8dcc0, [0x8a3b26, 0x6b5a3a, 0x7a4a2a][i % 3]);
-      h.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.rotation.y = -a + Math.PI / 2; g.add(h);
+      const hw = 2 + rng() * 1.5, hd = 2 + rng();
+      const h = house(hw, hd, 0xe8dcc0, [0x8a3b26, 0x6b5a3a, 0x7a4a2a][i % 3]);
+      const hx = Math.cos(a) * r, hz = Math.sin(a) * r, th = -a + Math.PI / 2;
+      h.position.set(hx, 0, hz); h.rotation.y = th; g.add(h);
+      const ex = Math.cos(th) * (hw / 2 - hd / 2), ez = -Math.sin(th) * (hw / 2 - hd / 2);
+      Sg(hx - ex, hz - ez, hx + ex, hz + ez, hd / 2 + 0.05);
     }
   }
   const flag = makeFlag(0xaaaaaa, kind === 'castle' ? 9 : 7);
@@ -182,7 +199,8 @@ export function makeStronghold(kind, rng) {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08; g.add(ring);
   const prog = new THREE.Mesh(new THREE.RingGeometry(3.6, 4, 32, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9, depthWrite: false }));
   prog.rotation.x = -Math.PI / 2; prog.position.y = 0.1; g.add(prog);
-  return { group: shadow(g), flag, ring, prog };
+  C(0, 0, 0.3); // the banner pole
+  return { group: shadow(g), flag, ring, prog, cols };
 }
 
 export function setProgress(prog, f) {
@@ -255,4 +273,160 @@ export function makeChain() {
     link.position.set(i * 1.5, 0.6, 0); link.rotation.y = i % 2 ? Math.PI / 2 : 0; g.add(link);
   }
   return shadow(g);
+}
+
+
+// ---------------------------------------------------------------- fantasy
+const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
+
+// A ghostly knight: pale, see-through, glowing eyes.
+export function ghostify(fig) {
+  const ghost = new THREE.MeshLambertMaterial({ color: 0x9fd8e8, emissive: 0x2a6a7a, transparent: true, opacity: 0.55, depthWrite: false });
+  fig.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
+  const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.04), glow(0x8affff));
+  eyes.position.set(0, 0.28, 0.27); fig.userData.parts.head.add(eyes);
+  return fig;
+}
+
+// Giant spider. Provides the same named parts a figure has so the animator works.
+export function makeSpider(scale = 1) {
+  const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
+  const body = new THREE.Group(); body.position.y = 0.8; rig.add(body);
+  const abd = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), mat(0x2a2226)); abd.position.set(0, 0.25, -0.75); abd.scale.set(1, 0.8, 1.2); body.add(abd);
+  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), glow(0xc04af0)); mark.position.set(0, 0.78, -0.8); mark.scale.set(1, 0.3, 1.4); body.add(mark);
+  const thx = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), mat(0x3a2e30)); thx.position.set(0, 0.1, 0.2); body.add(thx);
+  const head = new THREE.Group(); head.position.set(0, 0.1, 0.62); body.add(head);
+  [[-0.14, 0.12], [0.14, 0.12], [-0.08, 0.22], [0.08, 0.22]].forEach(([x, y]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), glow(0xff3a3a)); e.position.set(x, y, 0.08); head.add(e); });
+  [-1, 1].forEach(sx => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 4), mat(0xd8cbb0)); f.position.set(sx * 0.1, -0.12, 0.12); f.rotation.x = Math.PI; head.add(f); });
+  const legs = [];
+  for (let i = 0; i < 8; i++) {
+    const side = i < 4 ? -1 : 1, k = i % 4;
+    const leg = new THREE.Group(); leg.position.set(side * 0.35, 0.05, 0.45 - k * 0.3);
+    const up = box(0.08, 0.08, 0.9, 0x2a2226); up.position.set(side * 0.4, 0.25, 0); up.rotation.set(0, side * (Math.PI / 2 + (k - 1.5) * 0.35), side * 0.6); leg.add(up);
+    const lo = box(0.06, 0.9, 0.06, 0x1a1416); lo.position.set(side * 0.82, -0.2, (1.5 - k) * 0.12); lo.rotation.z = side * 0.3; leg.add(lo);
+    body.add(leg); legs.push(leg);
+  }
+  const dummy = () => { const g = new THREE.Group(); body.add(g); return g; };
+  root.userData.rig = rig;
+  root.userData.parts = { body, head, armR: dummy(), armL: dummy(), legL: dummy(), legR: dummy(), weapon: dummy(), legs };
+  rig.scale.setScalar(scale);
+  return shadow(root);
+}
+
+export function makeStandingStones(n = 7, R = 7) {
+  const g = new THREE.Group(), cols = [];
+  const runes = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const h = 3 + (i % 3) * 0.8;
+    const st = box(1.1, h, 0.7, 0x8a8478); st.position.set(Math.cos(a) * R, h / 2, Math.sin(a) * R); st.rotation.y = -a; st.rotation.z = (i % 2 ? 0.06 : -0.05); g.add(st);
+    const rune = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.2), glow(0x6af0ff, 0.9)); rune.position.set(Math.cos(a) * (R - 0.37), h * 0.55, Math.sin(a) * (R - 0.37)); rune.rotation.y = -a - Math.PI / 2; g.add(rune); runes.push(rune.material);
+    cols.push({ t: 'c', x: Math.cos(a) * R, z: Math.sin(a) * R, r: 0.75 });
+  }
+  const alt = box(2.4, 0.8, 1.4, 0x6a665e); alt.position.y = 0.4; g.add(alt); cols.push({ t: 'c', x: 0, z: 0, r: 1.2 });
+  g.userData.runes = runes;
+  return { group: shadow(g), cols };
+}
+
+export function makeMushrooms(rng) {
+  const g = new THREE.Group(), cols = [], caps = [];
+  for (let i = 0; i < 9; i++) {
+    const a = rng() * Math.PI * 2, r = 4 + rng() * 9, h = 2 + rng() * 4.5, cr = 1 + rng() * 1.8;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const stem = cyl(0.25 * cr, 0.35 * cr, h, 0xe8e0cc, 7); stem.position.set(x, h / 2, z); g.add(stem);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(cr, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: [0x7a3ac0, 0x3a8ac0, 0xc04a8a][i % 3], emissive: [0x5a1aa0, 0x1a5aa0, 0xa01a6a][i % 3], emissiveIntensity: 0.6, flatShading: true }));
+    cap.position.set(x, h, z); g.add(cap); caps.push(cap.material);
+    cols.push({ t: 'c', x, z, r: 0.35 * cr + 0.1 });
+  }
+  for (let i = 0; i < 6; i++) { const a = rng() * Math.PI * 2, r = 2 + rng() * 10; const web = new THREE.Mesh(new THREE.CircleGeometry(1.4, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, side: THREE.DoubleSide, wireframe: true })); web.position.set(Math.cos(a) * r, 1.5 + rng() * 2, Math.sin(a) * r); web.rotation.y = rng() * 3; g.add(web); }
+  g.userData.caps = caps;
+  return { group: shadow(g), cols };
+}
+
+export function makeCrystals(rng) {
+  const g = new THREE.Group(), cols = [], mats = [];
+  for (let i = 0; i < 11; i++) {
+    const a = rng() * Math.PI * 2, r = 3 + rng() * 9, h = 1.5 + rng() * 4.5;
+    const m = new THREE.MeshLambertMaterial({ color: 0x8af0ff, emissive: 0x2a9ab0, transparent: true, opacity: 0.85, flatShading: true });
+    const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.6 + rng() * 0.6, 0), m);
+    c.scale.set(1, h, 1); c.position.set(Math.cos(a) * r, h * 0.5, Math.sin(a) * r); c.rotation.set(rng() * 0.4, rng() * 3, rng() * 0.4); g.add(c); mats.push(m);
+    cols.push({ t: 'c', x: Math.cos(a) * r, z: Math.sin(a) * r, r: 0.8 });
+  }
+  const ruin = box(6, 3, 0.9, 0x9a9488); ruin.position.set(0, 1.5, -6); g.add(ruin); cols.push({ t: 's', ax: -3, az: -6, bx: 3, bz: -6, r: 0.6 });
+  const arch = box(0.9, 5, 0.9, 0x9a9488); arch.position.set(-3, 2.5, -6); g.add(arch);
+  g.userData.crystals = mats;
+  return { group: shadow(g), cols };
+}
+
+export function makeTrollCave(rng) {
+  const g = new THREE.Group(), cols = [];
+  for (let i = 0; i < 9; i++) {
+    const a = Math.PI * 0.85 + (i / 8) * Math.PI * 1.3, r = 9;
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + rng() * 1.5, 0), mat(0x7a746a)); rk.position.set(Math.cos(a) * r, 1.4, Math.sin(a) * r); rk.scale.y = 1.2 + rng(); g.add(rk);
+    cols.push({ t: 'c', x: Math.cos(a) * r, z: Math.sin(a) * r, r: 2.2 });
+  }
+  const mouth = new THREE.Mesh(new THREE.CircleGeometry(2.4, 12), mat(0x0a0806)); mouth.position.set(0, 2.2, -8.2); g.add(mouth);
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.4, 6), glow(0xff8a2a)); fire.position.set(0, 0.7, 0); g.add(fire); g.userData.fire = fire;
+  for (let i = 0; i < 6; i++) { const b = box(0.15, 0.15, 1.2, 0xe8dcc0); b.position.set((rng() - 0.5) * 8, 0.1, (rng() - 0.5) * 8); b.rotation.y = rng() * 3; g.add(b); }
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.35, 6, 4), mat(0xe8dcc0)); skull.position.set(2, 0.3, 2); g.add(skull);
+  return { group: shadow(g), cols };
+}
+
+export function makeChest() {
+  const g = new THREE.Group();
+  const b = box(1.2, 0.7, 0.8, 0x7a4a22); b.position.y = 0.35; g.add(b);
+  const lid = box(1.24, 0.3, 0.84, 0x8a5a2a); lid.position.y = 0.85; g.add(lid);
+  [-0.4, 0.4].forEach(x => { const band = box(0.1, 1.05, 0.86, 0xd6aa4a); band.position.set(x, 0.52, 0); g.add(band); });
+  const shine = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 4), glow(0xffe08a)); shine.position.y = 1.3; g.add(shine); g.userData.shine = shine;
+  return shadow(g);
+}
+
+export function makeWindmill() {
+  const g = new THREE.Group();
+  const base = cyl(1.6, 2.3, 7, 0xe8dcc0, 8); base.position.y = 3.5; g.add(base);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2, 2.4, 8), mat(0x8a3b26)); roof.position.y = 8.2; g.add(roof);
+  const door = box(0.9, 1.5, 0.1, 0x4a3020); door.position.set(0, 0.75, 2.2); g.add(door);
+  const sails = new THREE.Group(); sails.position.set(0, 6.6, 2.1); g.add(sails);
+  for (let i = 0; i < 4; i++) {
+    const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; sails.add(arm);
+    const spar = box(0.14, 5.4, 0.1, 0x6b4a2b); spar.position.y = 2.7; arm.add(spar);
+    const cloth = box(1.1, 4.2, 0.04, 0xf2ead8); cloth.position.set(0.62, 3.0, 0); arm.add(cloth);
+  }
+  g.userData.sails = sails;
+  return shadow(g);
+}
+
+export function makeField(w, d, color) {
+  const g = new THREE.Group();
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(w, d, 1, 1), mat(color));
+  f.rotation.x = -Math.PI / 2; f.position.y = 0.06; f.receiveShadow = true; g.add(f);
+  for (let i = 0; i < Math.floor(d / 1.2); i++) { const row = box(w * 0.96, 0.18, 0.25, new THREE.Color(color).multiplyScalar(0.8).getHex()); row.position.set(0, 0.12, -d / 2 + 0.6 + i * 1.2); g.add(row); }
+  return g;
+}
+
+export function makeDragonBones() {
+  const g = new THREE.Group(), cols = [];
+  const bone = 0xe8dcc0;
+  for (let i = 0; i < 9; i++) {
+    const z = -i * 2.2, r = 4.5 - Math.abs(i - 3) * 0.4;
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(r, 0.28, 5, 12, Math.PI), mat(bone)); rib.position.set(0, 0, z); rib.rotation.y = Math.PI / 2; rib.rotation.z = 0.12 * (i % 2 ? 1 : -1); g.add(rib);
+    cols.push({ t: 'c', x: 0, z: z, r: 0.4 });
+  }
+  const spine = cyl(0.35, 0.25, 22, bone, 6); spine.rotation.x = Math.PI / 2; spine.position.set(0, 4.4, -9); g.add(spine);
+  const skull = new THREE.Group(); skull.position.set(0, 1.4, 5);
+  const s1 = box(2.4, 1.6, 3.6, bone); skull.add(s1);
+  const jaw = box(2, 0.4, 3, 0xd8ccb0); jaw.position.set(0, -1.1, 0.6); jaw.rotation.x = 0.3; skull.add(jaw);
+  [-1, 1].forEach(sx => { const h = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.6, 5), mat(bone)); h.position.set(sx * 0.9, 1.4, -1.2); h.rotation.x = -0.8; skull.add(h); const e = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 4), mat(0x1a1410)); e.position.set(sx * 0.7, 0.3, 1.5); skull.add(e); });
+  g.add(skull); cols.push({ t: 'c', x: 0, z: 5, r: 1.8 });
+  return { group: shadow(g), cols };
+}
+
+export function makeMageSpire() {
+  const g = new THREE.Group();
+  const t = cyl(1.2, 2.2, 22, 0x5a4a72, 8); t.position.y = 11; g.add(t);
+  const band = cyl(1.5, 1.5, 0.6, 0xd6aa4a, 8); band.position.y = 18; g.add(band);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.7, 5, 8), mat(0x3a2a52)); top.position.y = 24.5; g.add(top);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.2, 0), new THREE.MeshLambertMaterial({ color: 0xd08aff, emissive: 0x8a2ad0, flatShading: true }));
+  crystal.position.y = 30; g.add(crystal); g.userData.crystal = crystal;
+  return { group: shadow(g), cols: [{ t: 'c', x: 0, z: 0, r: 2.3 }] };
 }

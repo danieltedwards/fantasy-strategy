@@ -1,6 +1,6 @@
 // Oathbound — HUD, minimap, war map, dialogs, menus.
 import * as THREE from 'three';
-import { SITES, siteById, paintIsland, W, D } from './terrain.js';
+import { SITES, siteById, paintIslandHD, W, D, CROWN } from './terrain.js';
 import { HOUSES, houseColor } from './conquest.js';
 import { RANKS } from './story.js';
 import { WEAPONS } from './units.js';
@@ -14,14 +14,19 @@ export class UI {
   constructor(game) {
     this.game = game;
     this.mini = $('#minimap'); this.mctx = this.mini.getContext('2d');
-    this.isle = document.createElement('canvas'); this.isle.width = 200; this.isle.height = 260;
+    this.isle = document.createElement('canvas'); this.isle.width = 440; this.isle.height = 572;
     this.boss = null;
     this.modalOpen = false;
     this.dirty = true;
     $('#b-map').onclick = () => this.openMap();
     $('#b-pause').onclick = () => this.openPause();
     $('#b-char').onclick = () => this.openCharacter();
-    $('#w-chip').onclick = () => this.game.cycleWeapon(1);
+    $('#w-chip').onclick = () => this.openArsenal();
+    document.querySelector('.hud-tl').onclick = () => this.openCharacter();
+    $('#gold-chip').onclick = () => this.openTreasury();
+    $('#men-chip').onclick = () => this.openCompany();
+    this.mini.onclick = () => this.openMap();
+    $('#objective').onclick = () => this.openQuest();
   }
 
   // ---------------------------------------------------------------- per frame
@@ -76,6 +81,14 @@ export class UI {
         mk.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
       } else { mk.hidden = true; $('#obj-dist').textContent = ''; }
     } else { ob.hidden = true; mk.hidden = true; }
+    // capture status at an enemy banner
+    const cb = $('#capbox'), ci = this.capInfo;
+    if (ci && g.time - (this.capInfoT || 0) < 0.4) {
+      cb.hidden = false;
+      const txt = ci.near > 0 ? `⚔ ${ci.name}: defeat the ${ci.near} defender${ci.near > 1 ? 's' : ''} by the banner` : ci.inRing ? `⚑ Taking ${ci.name}...` : `⚑ ${ci.name}: stand in the ring at the banner to take it`;
+      cb.innerHTML = `<span>${esc(txt)}</span>${ci.prog > 0 ? `<i style="width:${Math.round(ci.prog * 100)}%"></i>` : ''}`;
+      cb.classList.toggle('go', ci.near === 0);
+    } else cb.hidden = true;
     // use prompt
     const it = g.nearInteract;
     const ub = $('#b-use');
@@ -84,45 +97,82 @@ export class UI {
     this.drawMini();
   }
 
+  ownerRGB(id) {
+    const g = this.game, t = g.S.terr[id];
+    const c = rgb(t.owner === 'player' ? g.playerColor() : houseColor(t.owner));
+    return [c[0] * 0.45 + 120, c[1] * 0.45 + 115, c[2] * 0.45 + 95];
+  }
   paintIsle() {
-    const g = this.game;
     const ctx = this.isle.getContext('2d');
-    paintIsland(ctx, 200, 260, s => {
-      if (s.wild) return [88, 80, 72];
-      const t = g.S.terr[s.id];
-      const c = rgb(t.owner === 'player' ? g.playerColor() : houseColor(t.owner));
-      return [c[0] * 0.55 + 80, c[1] * 0.55 + 80, c[2] * 0.55 + 70];
-    });
+    paintIslandHD(ctx, this.isle.width, this.isle.height, s => s.wild ? [96, 88, 80] : this.ownerRGB(s.id));
     this.dirty = false;
   }
 
+  // icons, armies, lairs and the knight, drawn over the painted island
+  drawLayer(c, w, h, big) {
+    const g = this.game, p = g.player, S = g.S;
+    const X = x => (x + W / 2) / W * w, Z = z => (z + D / 2) / D * h;
+    const k = big ? 2.5 : 0.8;
+    const hexOf = id => S.terr[id].owner === 'player' ? '#' + g.playerColor().toString(16).padStart(6, '0') : HOUSES[S.terr[id].owner].color;
+    // the Crownfell
+    c.font = `${Math.round(12 * k)}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    // lairs
+    for (const l of g.world.lairs) {
+      const x = X(l.x), y = Z(l.z), r = 5 * k;
+      c.fillStyle = l.cleared ? 'rgba(80,70,60,.6)' : '#5a2a7a'; c.strokeStyle = '#f4ead0'; c.lineWidth = 1.2 * k;
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.font = `${Math.round(7 * k)}px sans-serif`; c.fillText(l.cleared ? '✓' : '☠', x, y + 0.5);
+    }
+    // strongholds
+    for (const s of SITES) {
+      if (s.wild) continue;
+      const x = X(s.x), y = Z(s.z), col = hexOf(s.id);
+      c.fillStyle = col; c.strokeStyle = '#1b1510'; c.lineWidth = 1.2 * k;
+      c.beginPath();
+      if (s.seat) {
+        const u = 3.2 * k;
+        c.moveTo(x - 2 * u, y + 1.4 * u); c.lineTo(x - 2 * u, y - 1.2 * u); c.lineTo(x - 1.2 * u, y - 1.2 * u); c.lineTo(x - 1.2 * u, y - 0.4 * u);
+        c.lineTo(x - 0.4 * u, y - 0.4 * u); c.lineTo(x - 0.4 * u, y - 1.8 * u); c.lineTo(x + 0.4 * u, y - 1.8 * u); c.lineTo(x + 0.4 * u, y - 0.4 * u);
+        c.lineTo(x + 1.2 * u, y - 0.4 * u); c.lineTo(x + 1.2 * u, y - 1.2 * u); c.lineTo(x + 2 * u, y - 1.2 * u); c.lineTo(x + 2 * u, y + 1.4 * u); c.closePath();
+      } else { const u = 2.6 * k; c.moveTo(x - u, y + 1.3 * u); c.lineTo(x - u, y - 0.8 * u); c.lineTo(x, y - 1.6 * u); c.lineTo(x + u, y - 0.8 * u); c.lineTo(x + u, y + 1.3 * u); c.closePath(); }
+      c.fill(); c.stroke();
+      if (big) {
+        c.font = `700 ${Math.round(8.5 * k)}px system-ui, sans-serif`;
+        c.lineWidth = 5; c.strokeStyle = 'rgba(244,234,208,.9)'; c.fillStyle = '#1b1510';
+        const label = `${s.name} · ${S.terr[s.id].garrison}`;
+        c.strokeText(label, x, y + 9 * k); c.fillText(label, x, y + 9 * k);
+      }
+    }
+    // armies on the march
+    for (const b of g.conquest.bands) {
+      const to = siteById[b.to], x = X(b.x), y = Z(b.z), a = Math.atan2(Z(to.z) - y, X(to.x) - x);
+      if (big) { c.strokeStyle = HOUSES[b.house].color; c.lineWidth = 2; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(x, y); c.lineTo(X(to.x), Z(to.z)); c.stroke(); c.setLineDash([]); }
+      c.save(); c.translate(x, y); c.rotate(a);
+      c.fillStyle = HOUSES[b.house].color; c.strokeStyle = '#1b1510'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(6 * k, 0); c.lineTo(-4 * k, 4 * k); c.lineTo(-2 * k, 0); c.lineTo(-4 * k, -4 * k); c.closePath(); c.fill(); c.stroke();
+      c.restore();
+    }
+    // the quest marker
+    const obj = g.story.objective();
+    if (obj && obj.at && obj.at.x !== undefined) {
+      const x = X(obj.at.x), y = Z(obj.at.z), r = (6 + Math.sin(g.time * 5) * 1.2) * k;
+      c.strokeStyle = '#ffd24a'; c.lineWidth = 2 * k; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke();
+    }
+    // the knight, pointing the way you face
+    c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(-p.face + Math.PI);
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, -6 * k); c.lineTo(4 * k, 4 * k); c.lineTo(0, 2 * k); c.lineTo(-4 * k, 4 * k); c.closePath(); c.fill(); c.stroke();
+    c.restore();
+  }
+
   drawMini() {
-    const g = this.game, p = g.player, c = this.mctx;
+    const c = this.mctx;
     if (this.dirty) this.paintIsle();
     const w = this.mini.width, h = this.mini.height;
     c.clearRect(0, 0, w, h);
+    c.imageSmoothingEnabled = true;
     c.drawImage(this.isle, 0, 0, w, h);
-    const X = x => (x + W / 2) / W * w, Z = z => (z + D / 2) / D * h;
-    for (const s of SITES) {
-      if (s.wild) continue;
-      const t = g.S.terr[s.id];
-      c.fillStyle = t.owner === 'player' ? '#' + g.playerColor().toString(16).padStart(6, '0') : HOUSES[t.owner].color;
-      c.strokeStyle = '#f4ead0'; c.lineWidth = 1;
-      c.beginPath(); c.arc(X(s.x), Z(s.z), s.seat ? 3.6 : 2.6, 0, 7); c.fill(); c.stroke();
-    }
-    for (const b of g.conquest.bands) {
-      c.fillStyle = HOUSES[b.house].color; c.strokeStyle = '#000';
-      c.beginPath(); c.moveTo(X(b.x), Z(b.z) - 4); c.lineTo(X(b.x) + 3.5, Z(b.z) + 3); c.lineTo(X(b.x) - 3.5, Z(b.z) + 3); c.closePath(); c.fill(); c.stroke();
-    }
-    const obj = g.story.objective();
-    if (obj && obj.at && obj.at.x !== undefined) {
-      c.strokeStyle = '#ffd24a'; c.lineWidth = 2;
-      c.beginPath(); c.arc(X(obj.at.x), Z(obj.at.z), 5 + Math.sin(g.time * 5), 0, 7); c.stroke();
-    }
-    c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(-p.face + Math.PI);
-    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(0, -6); c.lineTo(4, 4); c.lineTo(-4, 4); c.closePath(); c.fill(); c.stroke();
-    c.restore();
+    this.drawLayer(c, w, h, false);
   }
 
   // ---------------------------------------------------------------- messages
@@ -258,45 +308,78 @@ export class UI {
     if (this.dirty) this.paintIsle();
     const sh = this.panel(`
       <button class="close" aria-label="Close">✕</button>
-      <p class="eyebrow">The isle of Hallowmere</p>
-      <div class="map-wrap"><canvas id="bigmap" width="400" height="520"></canvas></div>
-      <div class="legend">${Object.entries(HOUSES).filter(([k]) => k !== 'wild' && k !== 'player').map(([k, h]) => `<span><i style="background:${h.color}"></i>${h.short}${S.patron && g.conquest.allied('player', k) ? ' (ally)' : ''}</span>`).join('')}<span><i style="background:#${g.playerColor().toString(16).padStart(6, '0')}"></i>You</span></div>
-      <p class="sub">${S.act >= 2 ? 'Tap one of your banners to ride there.' : ''}</p>
+      <div class="map-head"><h2>Hallowmere</h2><span class="sub">${S.act >= 2 ? 'Tap one of your castles to ride there.' : 'The isle of six houses.'}</span></div>
+      <div class="map-wrap"><canvas id="bigmap" width="880" height="1144"></canvas></div>
+      <div class="legend">${Object.entries(HOUSES).filter(([k]) => k !== 'wild' && k !== 'player').map(([k, h]) => `<span><i style="background:${h.color}"></i>${h.short}${S.patron && g.conquest.allied('player', k) ? ' (ally)' : ''}</span>`).join('')}<span><i style="background:#${g.playerColor().toString(16).padStart(6, '0')}"></i>You</span><span><i style="background:#5a2a7a"></i>Monster lair</span></div>
     `, 'map');
     const cv = sh.querySelector('#bigmap'), c = cv.getContext('2d');
-    c.imageSmoothingEnabled = false;
-    c.drawImage(this.isle, 0, 0, 400, 520);
-    const X = x => (x + W / 2) / W * 400, Z = z => (z + D / 2) / D * 520;
-    c.font = '600 11px system-ui, sans-serif'; c.textAlign = 'center';
-    for (const s of SITES) {
-      if (s.wild) continue;
-      const t = S.terr[s.id];
-      c.fillStyle = t.owner === 'player' ? '#' + g.playerColor().toString(16).padStart(6, '0') : HOUSES[t.owner].color;
-      c.strokeStyle = '#fff8e0'; c.lineWidth = 2;
-      c.beginPath(); c.arc(X(s.x), Z(s.z), s.seat ? 9 : 7, 0, 7); c.fill(); c.stroke();
-      c.fillStyle = '#fff'; c.fillText(t.garrison, X(s.x), Z(s.z) + 4);
-      c.fillStyle = '#1b1510'; c.strokeStyle = 'rgba(255,248,224,.85)'; c.lineWidth = 3;
-      c.strokeText(s.name, X(s.x), Z(s.z) + 20); c.fillText(s.name, X(s.x), Z(s.z) + 20);
-    }
-    for (const b of g.conquest.bands) {
-      const to = siteById[b.to];
-      c.strokeStyle = HOUSES[b.house].color; c.lineWidth = 3; c.setLineDash([6, 4]);
-      c.beginPath(); c.moveTo(X(b.x), Z(b.z)); c.lineTo(X(to.x), Z(to.z)); c.stroke(); c.setLineDash([]);
-      c.fillStyle = HOUSES[b.house].color; c.beginPath(); c.arc(X(b.x), Z(b.z), 6, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.fillText(b.size, X(b.x), Z(b.z) + 4);
-    }
-    const p = g.player;
-    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2;
-    c.beginPath(); c.arc(X(p.x), Z(p.z), 6, 0, 7); c.fill(); c.stroke();
+    c.imageSmoothingEnabled = true;
+    c.drawImage(this.isle, 0, 0, cv.width, cv.height);
+    // region names
+    c.font = 'italic 600 46px Cinzel, Georgia, serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(27,21,16,.35)';
+    const MAPR = globalThis.OB.MAP.REGIONS;
+    for (const [k, r] of Object.entries(MAPR)) { if (k === 'crownfell') continue; c.fillText(r.name.replace('The ', '').toUpperCase(), r.label[0] / 1000 * cv.width, r.label[1] / 1300 * cv.height); }
+    this.drawLayer(c, cv.width, cv.height, true);
+    // compass
+    c.save(); c.translate(cv.width - 70, cv.height - 80); c.fillStyle = '#a8351b'; c.strokeStyle = '#1b1510'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(0, -40); c.lineTo(9, 0); c.lineTo(0, 40); c.lineTo(-9, 0); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#1b1510'; c.font = '700 20px Cinzel, serif'; c.fillText('N', 0, -48); c.restore();
     cv.onclick = e => {
       if (S.act < 2) return;
-      // offsetX/Y are in the canvas's own (unrotated) coordinates
-      const mx = e.offsetX / cv.clientWidth * 400, my = e.offsetY / cv.clientHeight * 520;
+      const mx = e.offsetX / cv.clientWidth * W - W / 2, mz = e.offsetY / cv.clientHeight * D - D / 2;
       for (const s of SITES) {
         if (s.wild || S.terr[s.id].owner !== 'player') continue;
-        if (Math.hypot(X(s.x) - mx, Z(s.z) - my) < 14) { this.close(); g.travel(s.id); return; }
+        if (Math.hypot(s.x - mx, s.z - mz) < 12) { this.close(); g.travel(s.id); return; }
       }
     };
+  }
+
+  openTreasury() {
+    const g = this.game, S = g.S;
+    const mine = g.conquest.owned('player');
+    const per = mine.reduce((sum, id) => sum + siteById[id].income * 3, 0);
+    const sh = this.panel(`
+      <button class="close" aria-label="Close">✕</button>
+      <p class="eyebrow">Treasury</p><h2>${Math.floor(S.gold)} gold</h2>
+      <p class="sub">${mine.length ? `Your lands pay <b>${Math.round(per * g.titheMul())} gold</b> every ${20} seconds${g.attr('honor') ? ` (Honor adds ${Math.round((g.titheMul() - 1) * 100)}%)` : ''}.` : 'You hold no land yet. Gold comes from foes, treasure and quests.'}</p>
+      ${mine.length ? `<div class="rows">${mine.map(id => `<div><span>${esc(siteById[id].name)}${siteById[id].seat ? ' ♜' : ''}</span><b>${siteById[id].income * 3} · garrison ${S.terr[id].garrison}</b></div>`).join('')}</div>` : ''}
+      <p class="sub small">Spend gold at your banners: men-at-arms, weapons, armour and walls.</p>`);
+  }
+
+  openCompany() {
+    const g = this.game, S = g.S;
+    const men = g.followers();
+    const ed = g.units.find(u => u.isEdric && u.alive);
+    this.panel(`
+      <button class="close" aria-label="Close">✕</button>
+      <p class="eyebrow">Your company</p><h2>${men.length} of ${g.followerCap()} men-at-arms</h2>
+      <div class="rows">
+        ${S.flags.edricJoined ? `<div><span>Ser Edric Vane</span><b>${ed ? `${Math.ceil(ed.hp)}/${ed.max}` : S.flags.edricDown ? 'Wounded. Rest at a banner.' : 'Away'}</b></div>` : ''}
+        ${men.map((m, i) => `<div><span>Man-at-arms ${i + 1}</span><b>${Math.ceil(m.hp)}/${m.max}</b></div>`).join('') || '<div><span>No men yet</span><b></b></div>'}
+      </div>
+      <p class="sub small">Recruit men at any of your banners (${g.recruitCost()} gold each). Command raises how many follow you and how hard they hit.</p>`);
+  }
+
+  openArsenal() {
+    const g = this.game, S = g.S;
+    const sh = this.panel(`
+      <button class="close" aria-label="Close">✕</button>
+      <p class="eyebrow">Arsenal</p><h2>${WEAPONS[S.weapon].icon} ${WEAPONS[S.weapon].name}</h2>
+      <p class="sub">Weapon forging ${'★'.repeat(S.stats.sword)}${'☆'.repeat(5 - S.stats.sword)} · hold attack to charge a spinning sweep</p>
+      <div class="weps">${Object.entries(WEAPONS).map(([k, w]) => { const own = S.weapons.includes(k); return `<button class="wep ${S.weapon === k ? 'on' : ''}" data-w="${k}" ${own ? '' : 'disabled'}><span>${w.icon}</span><small>${w.name}</small><small class="note">${own ? w.note : `Not owned · ${g.price(w.cost)} gold at the armoury`}</small></button>`; }).join('')}</div>`, 'arsenal');
+    sh.querySelectorAll('.wep[data-w]').forEach(b => b.onclick = () => { g.equip(b.dataset.w); this.openArsenal(); });
+  }
+
+  openQuest() {
+    const g = this.game, S = g.S;
+    const obj = g.story.objective();
+    const cleared = g.world.lairs.filter(l => l.cleared).length;
+    this.panel(`
+      <button class="close" aria-label="Close">✕</button>
+      <p class="eyebrow">Quest · Act ${S.act}</p><h2>${esc(obj ? obj.text : 'Explore Hallowmere')}</h2>
+      <p class="sub">Lands held: ${g.conquest.owned('player').length} · Lairs cleared: ${cleared}/${g.world.lairs.length} · Foes felled: ${S.kills || 0}</p>
+      <p class="sub small">Side quest: monster lairs (☠ on the map) hide a chest. The first time you clear each one, it gives a Rune of Power worth +1 attribute point.</p>
+      ${(S.chron || []).length ? `<p class="eyebrow">Your story so far</p><ol class="chron">${S.chron.map(l => `<li>${esc(l)}</li>`).join('')}</ol>` : ''}`);
   }
 
   openPause() {

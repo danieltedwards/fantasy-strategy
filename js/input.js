@@ -30,7 +30,7 @@ export class Input {
 
   bindCanvas(canvas) {
     canvas.addEventListener('mousedown', e => {
-      if (e.button === 0) this.pressed.attack = true;
+      if (e.button === 0) { this.pressed.attack = true; this.mouseAttack = true; }
       if (e.button === 2) this.mouseBlock = true;
       if (e.button === 1) { e.preventDefault(); this.midDrag = e.clientX; }
     });
@@ -61,7 +61,7 @@ export class Input {
     });
     const up = e => { this.touches.delete(e.pointerId); this.gesture = this.touches.size === 2 ? info() : null; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-    addEventListener('mouseup', e => { if (e.button === 2) this.mouseBlock = false; });
+    addEventListener('mouseup', e => { if (e.button === 2) this.mouseBlock = false; if (e.button === 0) this.mouseAttack = false; });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
   }
 
@@ -89,7 +89,7 @@ export class Input {
       el.addEventListener('mousedown', e => { e.preventDefault(); down(); });
       el.addEventListener('mouseup', () => up && up());
     };
-    btn('#b-attack', () => { this.pressed.attack = true; });
+    btn('#b-attack', () => { this.pressed.attack = true; this.touchAttack = true; }, () => { this.touchAttack = false; });
     btn('#b-roll', () => { this.pressed.roll = true; });
     btn('#b-block', () => { this.touchBlock = true; }, () => { this.touchBlock = false; });
     btn('#b-use', () => { this.pressed.use = true; });
@@ -114,6 +114,7 @@ export class Input {
     s.rollPressed = on && this.pressed.roll;
     s.usePressed = on && this.pressed.use;
     s.block = on && (k.has('k') || this.mouseBlock || this.touchBlock);
+    s.attackHeld = on && (k.has('j') || this.mouseAttack || this.touchAttack);
     s.sprint = on && k.has('shift');
     s.mapPressed = this.pressed.map;
     s.pausePressed = this.pressed.pause;

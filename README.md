@@ -18,7 +18,8 @@ Phones and tablets play in **landscape**.
 | | Keyboard / mouse | Touch |
 |---|---|---|
 | Move | WASD / arrows | Stick |
-| Attack (tap again for a combo) | J / left click | ⚔ (🏹 with the bow) |
+| Attack (tap again for a combo; you keep moving) | J / left click | ⚔ (🏹 with the bow) |
+| Spinning sweep: hold attack, then release | hold J / left click | hold ⚔ |
 | Block (time it to parry) | K / right click (hold) | 🛡 (hold) |
 | Dodge roll | Space | ↻ |
 | Sprint | Shift | |
@@ -37,7 +38,12 @@ Phones and tablets play in **landscape**.
   - **Fortitude:** more health and stamina, faster recovery.
   - **Command:** more men-at-arms, stronger men, bigger garrisons, cheaper recruits.
   - **Honor:** larger tithes, lower prices, faster captures.
-- **Buildings** you stand behind, and the walls of any castle you fight inside, turn see-through.
+- **Buildings** you stand behind, and the walls of any castle you fight inside, turn see-through. They're still solid, and so are trees, rocks and fence posts.
+
+## The fantasy island
+- **Monster lairs (☠ on the map):** troll caves, spider hollows with glowing fungus, haunted barrows ringed by rune stones, and crystal ruins. Trolls, giant spiders and their Broodmother, wraiths, the Barrow King and the Crystal Warden live there. Clear a lair to open its chest: treasure, plus a Rune of Power (+1 attribute point) the first time.
+- **Living world:** windmills and farms, will-o'-wisps, the bones of an ancient dragon on the Crownfell, House Ostry's floating-crystal mage spire, and a six-minute day/night cycle.
+- **Everything in the top bar opens something:** your stats (character), gold (treasury), men (your company), weapon (arsenal), the quest line (quest log), the minimap (the full map), plus the character, map and pause buttons.
 
 ## Install it like an app
 Open the link, then: **iPhone** Share → Add to Home Screen · **Android** ⋮ → Install app. Once installed it opens full screen and works offline. Progress saves on the device.

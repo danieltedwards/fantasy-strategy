@@ -156,6 +156,78 @@ export function walkable(x, z) {
 }
 
 // ---------------------------------------------------------------- meshes
+// ---------------------------------------------------------------- colliders
+// Solid things (walls, towers, posts, houses, trunks, rocks) as circles and
+// capsules in a spatial hash. Units can't walk into them.
+const CELL = 8;
+const grid = new Map();
+const key = (i, j) => i * 10007 + j;
+export function addCollider(c) {
+  let x0, x1, z0, z1;
+  if (c.t === 'c') { x0 = c.x - c.r; x1 = c.x + c.r; z0 = c.z - c.r; z1 = c.z + c.r; }
+  else { x0 = Math.min(c.ax, c.bx) - c.r; x1 = Math.max(c.ax, c.bx) + c.r; z0 = Math.min(c.az, c.bz) - c.r; z1 = Math.max(c.az, c.bz) + c.r; }
+  for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+    for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+      const k = key(i, j); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c);
+    }
+}
+export function collides(x, z, rad = 0.45) {
+  const list = grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+  if (!list) return false;
+  for (const c of list) {
+    if (c.t === 'c') { const dx = x - c.x, dz = z - c.z, r = c.r + rad; if (dx * dx + dz * dz < r * r) return true; }
+    else {
+      const dx = c.bx - c.ax, dz = c.bz - c.az, L = dx * dx + dz * dz;
+      const t = L ? Math.max(0, Math.min(1, ((x - c.ax) * dx + (z - c.az) * dz) / L)) : 0;
+      const ex = c.ax + t * dx - x, ez = c.az + t * dz - z, r = c.r + rad;
+      if (ex * ex + ez * ez < r * r) return true;
+    }
+  }
+  return false;
+}
+// Find a free spot near (x, z).
+export function freeSpot(x, z, rad = 0.5) {
+  if (walkable(x, z) && !collides(x, z, rad)) return { x, z };
+  for (let k = 1; k < 40; k++) {
+    const a = k * 2.4, r = 0.6 * Math.sqrt(k) * 2;
+    const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (walkable(px, pz) && !collides(px, pz, rad)) return { x: px, z: pz };
+  }
+  return { x, z };
+}
+
+// ---------------------------------------------------------------- landmarks
+// Monster lairs and windmills, chosen once from the terrain (same every game).
+const LAIR_KIND = { highmoors: 'troll', gatelands: 'troll', fenmarch: 'spider', heartvale: 'barrow', saltreach: 'barrow', ashcliffs: 'crystal' };
+export const LAIRS = [];
+export const MILLS = [];
+(() => {
+  const cands = [];
+  for (let j = 4; j < NZ - 4; j += 4) for (let i = 4; i < NX - 4; i += 4) {
+    const k = j * NX + i, x = -200 + i * STEP, z = -260 + j * STEP;
+    if (COAST_D[k] < 12 || H[k] > 6 || H[k] < 0.8) continue;
+    if (Math.hypot(x - CROWN.x, z - CROWN.z) < CROWN_R + 8) continue;
+    let near = 1e9; for (const s of SITES) if (!s.wild) near = Math.min(near, Math.hypot(x - s.x, z - s.z));
+    if (ROAD_D[k] > 9 && near > 30) cands.push({ x, z, w: hash(i * 11, j * 7), road: ROAD_D[k], near });
+    if (ROAD_D[k] > 5 && ROAD_D[k] < 12 && near > 20 && near < 34) {
+      const reg = nearestSite(x, z).region;
+      if (reg === 'heartvale' || reg === 'saltreach' || reg === 'fenmarch') MILLS.push({ x, z, w: hash(j * 5, i * 3) });
+    }
+  }
+  cands.sort((a, b) => b.w - a.w);
+  for (const c of cands) {
+    if (LAIRS.length >= 11) break;
+    if (LAIRS.some(l => Math.hypot(l.x - c.x, l.z - c.z) < 50)) continue;
+    const region = nearestSite(c.x, c.z).region;
+    LAIRS.push({ id: 'lair' + LAIRS.length, x: c.x, z: c.z, region, kind: LAIR_KIND[region] || 'barrow' });
+  }
+  MILLS.sort((a, b) => b.w - a.w);
+  const keep = [];
+  for (const m of MILLS) { if (keep.length >= 7) break; if (keep.some(q => Math.hypot(q.x - m.x, q.z - m.z) < 45)) continue; keep.push(m); }
+  MILLS.length = 0; MILLS.push(...keep);
+})();
+const reserved = () => [...LAIRS.map(l => ({ x: l.x, z: l.z, r: 15 })), ...MILLS.map(m => ({ x: m.x, z: m.z, r: 11 }))];
+
 export function buildTerrain(scene) {
   const geo = new THREE.PlaneGeometry(W, D, NX - 1, NZ - 1);
   geo.rotateX(-Math.PI / 2);
@@ -228,6 +300,7 @@ function waterTexture() {
 // trees and rocks, as instanced meshes
 function scatter(scene) {
   const trunks = [], crowns = [], pines = [], rocks = [], bushes = [], grass = [], flowers = [];
+  const RES = reserved();
   for (let j = 0; j < NZ; j += 1) {
     for (let i = 0; i < NX; i += 1) {
       const x = -200 + i * STEP + (hash(i, j) - 0.5) * 1.8, z = -260 + j * STEP + (hash(j, i) - 0.5) * 1.8;
@@ -239,6 +312,7 @@ function scatter(scene) {
       let nearSite = false;
       for (const s of SITES) if (!s.wild && Math.hypot(x - s.x, z - s.z) < 18) { nearSite = true; break; }
       if (nearSite) continue;
+      if (RES.some(q => Math.hypot(x - q.x, z - q.z) < q.r)) continue;
       const forest = fbm(x * 0.025 + 40, z * 0.025 - 13);
       const roll = hash(i * 7 + 3, j * 13 + 1);
       if (r < CROWN_R) { if (roll < 0.012 * DENS) rocks.push([x, h, z, 0.8 + hash(i, j + 9) * 1.6]); continue; }
@@ -268,6 +342,9 @@ function scatter(scene) {
   const crownGeo = new THREE.IcosahedronGeometry(1.15, 0); crownGeo.translate(0, 2.3, 0);
   const pineGeo = new THREE.ConeGeometry(1.0, 3.4, 6); pineGeo.translate(0, 2.1, 0);
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  trunks.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.32 * p[3] }));
+  pines.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.45 * p[3] }));
+  rocks.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.8 * p[3] }));
   place(trunkGeo, lam(0x6b4a2b), trunks, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0, p[0], 0); });
   const cm = place(crownGeo, lam(0x3f7a35), crowns, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0, p[2], 0); });
   crowns.forEach((p, k) => cm.setColorAt(k, new THREE.Color().setHSL(0.27 + hash(k, 1) * 0.07, 0.45, 0.28 + hash(k, 2) * 0.1)));
@@ -309,6 +386,50 @@ export function paintIsland(ctx, w, h, ownerColor) {
       const o = (py * w + px) * 4;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// A detailed map: hillshade, coastline, territory borders, owner tints.
+export function paintIslandHD(ctx, w, h, ownerColor) {
+  const img = ctx.createImageData(w, h);
+  const owner = new Int16Array(w * h);
+  const sites = SITES;
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const x = -200 + (px / w) * W, z = -260 + (py / h) * D;
+    let best = 0, bd = 1e9;
+    for (let k = 0; k < sites.length; k++) { const d = (sites[k].x - x) ** 2 + (sites[k].z - z) ** 2; if (d < bd) { bd = d; best = k; } }
+    owner[py * w + px] = best;
+  }
+  const colors = sites.map(s => ownerColor(s));
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const x = -200 + (px / w) * W, z = -260 + (py / h) * D;
+    const d = sample(COAST_D, x, z), hh = sample(H, x, z);
+    let c;
+    if (d < 0) {
+      const deep = Math.min(1, -d / 30);
+      c = [64 - deep * 30, 118 - deep * 40, 140 - deep * 35];
+      if (-d < 3) c = [118, 160, 170];
+      else if ((Math.sin(x * 0.9 + z * 0.3) + Math.sin(z * 1.1)) > 1.7 && -d < 20) c = c.map(v => v + 14);
+    } else {
+      const o = owner[py * w + px];
+      c = colors[o].slice();
+      if (d < 2.5) c = [222, 204, 150];
+      if (sample(ROAD_D, x, z) < 1.3) c = c.map(v => v * 0.7 + 50);
+      if (hh > 11) { const t = Math.min(1, (hh - 11) / 12); c = c.map((v, q) => v * (1 - t) + [110, 100, 92][q] * t); }
+      if (Math.hypot(x - CROWN.x, z - CROWN.z) < 6) c = [230, 90, 30];
+      // hillshade from the north-west
+      const e = 1.2;
+      const shade = (sample(H, x - e, z - e) - sample(H, x + e, z + e)) * 0.11;
+      c = c.map(v => v * (1 + Math.max(-0.35, Math.min(0.35, shade))));
+      // territory borders
+      const right = px < w - 1 ? owner[py * w + px + 1] : o, down = py < h - 1 ? owner[(py + 1) * w + px] : o;
+      if ((right !== o || down !== o)) c = c.map(v => v * 0.45);
+    }
+    // coastline ink
+    if (Math.abs(d) < 0.55) c = [40, 32, 24];
+    const i4 = (py * w + px) * 4;
+    img.data[i4] = c[0]; img.data[i4 + 1] = c[1]; img.data[i4 + 2] = c[2]; img.data[i4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
 }

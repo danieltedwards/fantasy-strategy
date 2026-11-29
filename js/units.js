@@ -2,8 +2,8 @@
 // soldiers, bandits, archers, captains, champions. Real-time melee with
 // telegraphed enemy attacks, blocking, parries, dodge rolls and knockback.
 import * as THREE from 'three';
-import { makeFigure, makeDummy, mat } from './models.js';
-import { heightAt, walkable } from './terrain.js';
+import { makeFigure, makeDummy, makeSpider, ghostify, mat } from './models.js';
+import { heightAt, walkable, collides, freeSpot } from './terrain.js';
 
 export const TYPES = {
   player:   { hp: 100, speed: 7.2, dmg: 16, range: 2.7, arc: 2.2 },
@@ -16,6 +16,9 @@ export const TYPES = {
   captain:  { hp: 120, speed: 4.8, dmg: 15, range: 2.9, windup: 0.7, recover: 0.8, cooldown: 1.6, block: 0.35, slam: true, xp: 45, gold: 18, aggro: 15, scale: 1.25, look: { plume: 0xd6aa4a } },
   champion: { hp: 300, speed: 5.4, dmg: 19, range: 3.6, windup: 0.75, recover: 0.7, cooldown: 1.3, block: 0.3, slam: true, combo: 2, xp: 140, gold: 60, aggro: 18, scale: 1.45, boss: true, look: { weapon: 'greatsword', shield: false, plume: 0xa3311d } },
   dummy:    { hp: 24, speed: 0, dmg: 0, xp: 2, dummy: true },
+  troll:    { hp: 280, speed: 3.8, dmg: 24, range: 3.6, windup: 0.9, recover: 1.0, cooldown: 1.9, slam: true, xp: 80, gold: 28, aggro: 16, scale: 1.9, heavy: true, look: { helm: false, skin: 0x7f9468, hair: 0x3a3a2a, color: 0x6f6a4a, trim: 0x4a3a2a, weapon: 'club', shield: false } },
+  wraith:   { hp: 64, speed: 6.4, dmg: 13, range: 2.7, windup: 0.5, recover: 0.5, cooldown: 1.1, block: 0.15, xp: 26, gold: 6, aggro: 17, model: 'wraith', look: { weapon: 'sword', shield: false } },
+  spider:   { hp: 42, speed: 7.4, dmg: 9, range: 2.3, windup: 0.35, recover: 0.6, cooldown: 1.0, xp: 16, gold: 3, aggro: 15, model: 'spider', scale: 1.1, beast: true },
   wyrmling: { hp: 30, speed: 6, dmg: 9, range: 2.2, windup: 0.4, recover: 0.6, cooldown: 1.2, xp: 10, gold: 2, aggro: 30, look: { weapon: 'staff', shield: false, helm: false, hood: 0x2a1a18, color: 0x3a2420, trim: 0xff6a2a } }
 };
 
@@ -32,6 +35,7 @@ export class Unit {
     this.team = opts.team ?? kind;
     this.name = opts.name ?? null;
     this.x = opts.x ?? 0; this.z = opts.z ?? 0;
+    if (!opts.noNudge) { const f = freeSpot(this.x, this.z, 0.5); this.x = f.x; this.z = f.z; }
     this.face = opts.face ?? 0;
     this.max = Math.round(this.cfg.hp * (opts.hpMul ?? 1));
     this.hp = this.max;
@@ -48,7 +52,12 @@ export class Unit {
     this.vx = 0; this.vz = 0; this.speedNow = 0;
     const look = { ...(this.cfg.look || {}), ...(opts.look || {}) };
     look.scale = (this.cfg.scale || 1) * 1.15;
-    this.mesh = this.cfg.dummy ? makeDummy() : makeFigure({ color: opts.color ?? look.color, trim: look.trim, ...look, color: opts.color ?? look.color ?? 0x777777 });
+    if (this.cfg.dummy) this.mesh = makeDummy();
+    else if (this.cfg.model === 'spider') this.mesh = makeSpider(this.cfg.scale || 1);
+    else {
+      this.mesh = makeFigure({ color: opts.color ?? look.color, trim: look.trim, ...look, color: opts.color ?? look.color ?? 0x777777 });
+      if (this.cfg.model === 'wraith') ghostify(this.mesh);
+    }
     this.parts = this.mesh.userData.parts;
     this.rig = this.mesh.userData.rig;
     this.mesh.position.set(this.x, heightAt(this.x, this.z), this.z);
@@ -106,7 +115,7 @@ export class Unit {
     g.fx.text(this.x, 2.4 + (this.cfg.scale || 1), this.z, String(dmg), this.isPlayer || this.team === 'player' ? '#ff6a5a' : '#ffffff', heavy ? 1.3 : 1);
     if (from) {
       const a = Math.atan2(this.x - from.x, this.z - from.z);
-      const k = (heavy ? 9 : 5) / (this.cfg.scale || 1) / (this.cfg.boss ? 3 : 1);
+      const k = (heavy ? 9 : 5) / (this.cfg.scale || 1) / (this.cfg.boss || this.cfg.heavy ? 3 : 1);
       this.kb.x += Math.sin(a) * k; this.kb.z += Math.cos(a) * k;
     }
     if (this.isPlayer) g.shake(0.2);
@@ -144,20 +153,42 @@ export class Unit {
   }
 
   moveToward(tx, tz, speed, dt, stopAt = 0) {
+    const way = this.game.conquest && this.game.conquest.waypoint(this.x, this.z, tx, tz);
+    if (way) { tx = way.x; tz = way.z; stopAt = 0; }
     const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
     if (d <= stopAt) { this.speedNow = 0; return d; }
     const step = Math.min(speed * dt, d - stopAt);
-    this.tryMove(dx / d * step, dz / d * step);
-    this.face = turnToward(this.face, Math.atan2(dx, dz), dt * 10);
+    // steer around walls, trees and rocks: try straight, then fan out, keeping to one side
+    const base = Math.atan2(dx, dz);
+    let moved = false, ang = base;
+    const side = this.avoidSide || (this.id % 2 ? 1 : -1);
+    for (const k of [0, 0.45, 0.9, 1.35, 1.8, -0.45, -0.9, -1.35]) {
+      ang = base + k * side;
+      const nx = this.x + Math.sin(ang) * step, nz = this.z + Math.cos(ang) * step;
+      if (this.canStand(nx, nz)) {
+        this.x = nx; this.z = nz; moved = true;
+        if (k !== 0) { this.avoidT = 1.2; this.avoidSide = side; } else if ((this.avoidT -= dt) <= 0) this.avoidSide = 0;
+        break;
+      }
+    }
+    if (!moved) this.avoidSide = -side;
+    this.face = turnToward(this.face, moved ? ang : base, dt * 10);
     this.speedNow = speed;
     return d;
   }
 
+  // terrain and solid objects both block; a unit already stuck inside something may move out
+  canStand(x, z) {
+    if (!walkable(x, z)) return false;
+    if (this.ghost) return true;
+    const rad = 0.42 * (this.cfg.scale || 1);
+    return !collides(x, z, rad) || collides(this.x, this.z, rad);
+  }
   tryMove(mx, mz) {
     const nx = this.x + mx, nz = this.z + mz;
-    if (walkable(nx, nz)) { this.x = nx; this.z = nz; return true; }
-    if (walkable(nx, this.z)) { this.x = nx; return true; }
-    if (walkable(this.x, nz)) { this.z = nz; return true; }
+    if (this.canStand(nx, nz)) { this.x = nx; this.z = nz; return true; }
+    if (this.canStand(nx, this.z)) { this.x = nx; return true; }
+    if (this.canStand(this.x, nz)) { this.z = nz; return true; }
     return false;
   }
 
@@ -174,6 +205,7 @@ export class Unit {
       if (Math.abs(angDiff(a, this.face)) > arc / 2 && d > 1.2) continue;
       if (u.hurt(dmg * (0.85 + Math.random() * 0.3), this, heavy)) hitAny = true;
     }
+    if (hitAny && this.isPlayer) g.hitStop = heavy ? 0.09 : 0.045;
     return hitAny;
   }
 
@@ -318,6 +350,8 @@ export class Unit {
     if (this.cfg.dummy) { P.body.rotation.z = this.hitT > 0 ? Math.sin(this.hitT * 60) * 0.25 : 0; return; }
     this.walkT = (this.walkT || 0) + dt * (this.speedNow > 0.1 ? 4 + this.speedNow : 0);
     const sw = this.speedNow > 0.1 ? Math.sin(this.walkT * 1.6) * 0.7 : 0;
+    if (P.legs) P.legs.forEach((l, i) => { l.rotation.y = this.speedNow > 0.1 ? Math.sin(this.walkT * 2.4 + i * 1.3) * 0.35 : 0; });
+    if (this.cfg.beast) { P.body.rotation.x = s === 'windup' ? -0.35 : s === 'strike' ? 0.3 : 0; this.mesh.position.set(this.x, heightAt(this.x, this.z), this.z); this.mesh.rotation.y = this.face; const pop2 = this.hitT > 0 ? 1 + this.hitT * 1.2 : 1; this.mesh.scale.setScalar(pop2); return; }
     P.legL.rotation.x = sw; P.legR.rotation.x = -sw;
     let ar = -0.2 - sw * 0.3, ary = 0, al = 0, aly = 0, bodyX = 0;
     if (s === 'windup') { ar = this.cfg.ranged ? -1.5 : -2.6; bodyX = -0.12; if (this.slamming) { ar = -3; bodyX = -0.25; } }
@@ -332,6 +366,8 @@ export class Unit {
     P.armL.rotation.y += (aly - P.armL.rotation.y) * k;
     P.body.rotation.x += (bodyX - P.body.rotation.x) * k;
     if (s === 'roll') this.rig.rotation.x = (1 - this.t / 0.38) * Math.PI * 2; else this.rig.rotation.x = 0;
+    this.rig.rotation.y = s === 'spin' ? Math.min(1, this.t / 0.4) * Math.PI * 2 : 0;
+    if (s === 'spin') { P.armR.rotation.x = 0.2; P.armR.rotation.y = -1.4; }
     const pop = this.hitT > 0 ? 1 + this.hitT * 1.2 : 1;
     this.mesh.scale.setScalar(pop);
   }
@@ -383,10 +419,23 @@ export class Player extends Unit {
     this.speedNow = 0;
     if (this.state === 'dead') return;
     this.shotCd -= dt;
-    if (this.state !== 'block' && this.state !== 'attack' && this.state !== 'roll') {
+    if (this.state !== 'block' && this.state !== 'attack' && this.state !== 'roll' && this.state !== 'spin') {
       this.stamRegenDelay = (this.stamRegenDelay || 0) - dt;
       if (this.stamRegenDelay <= 0) this.stamina = Math.min(this.staminaMax, this.stamina + (32 + this.attr('fortitude') * 2) * dt);
     }
+    // movement is relative to the camera, which the player can turn
+    const yaw = g.camYaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+    const mx = c * inp.mx + s * inp.mz, mz = -s * inp.mx + c * inp.mz;
+    const mag = Math.min(1, Math.hypot(mx, mz)), moving = mag > 0.1;
+    const baseSpeed = (TYPES.player.speed + st.boots * 0.7) * (inp.sprint && this.stamina > 5 ? 1.45 : 1);
+    const walk = (k, turn) => {
+      if (!moving) return;
+      this.tryMove(mx / Math.max(1, mag) * baseSpeed * k * dt, mz / Math.max(1, mag) * baseSpeed * k * dt);
+      if (turn) this.face = turnToward(this.face, Math.atan2(mx, mz), dt * turn);
+      this.speedNow = baseSpeed * k * mag;
+    };
+    this.updateCharge(dt, inp, W);
+
     if (this.state === 'stagger') { this.t -= dt; if (this.t <= 0) this.state = 'idle'; return; }
     if (this.state === 'roll') {
       this.t -= dt;
@@ -394,13 +443,29 @@ export class Player extends Unit {
       if (this.t <= 0) this.state = 'idle';
       return;
     }
+    if (this.state === 'spin') {
+      this.t += dt;
+      walk(0.5, 0);
+      if (!this.didHit && this.t >= 0.16) {
+        this.didHit = true;
+        const dmg = (TYPES.player.dmg + st.sword * 6 + st.level * 1.5) * W.dmg * this.dmgMul() * 2.0;
+        g.audio.play('heavy'); g.shake(0.25);
+        g.fx.ring(this.x, this.z, W.range + 1.2, 0xffd24a);
+        this.strikeArc(W.range + 1.0, Math.PI * 2, dmg, true);
+      }
+      if (this.t >= 0.5) this.state = 'idle';
+      return;
+    }
+    if (inp.rollPressed && this.stamina >= 20 && (this.state !== 'attack' || this.didHit || W.ranged)) return this.startRoll(mx, mz, mag);
     if (this.state === 'attack') {
       this.t += dt * W.spd * this.speedMul();
       if (W.ranged) {
+        walk(0.85, 0);
         this.atkPhase = this.t < 0.12 ? 'wind' : 'hit';
         if (this.t >= 0.28) this.state = 'idle';
         return;
       }
+      walk(0.6, 5);
       const last = this.comboN === W.combo;
       const dur = last ? 0.46 : 0.32;
       const hitAt = last ? 0.2 : 0.12;
@@ -414,40 +479,54 @@ export class Player extends Unit {
         this.strikeArc(W.range + (heavy ? 0.4 : 0), heavy ? W.arc + 0.6 : W.arc, dmg, heavy);
         if (heavy) g.fx.ring(this.x + Math.sin(this.face) * 1.5, this.z + Math.cos(this.face) * 1.5, W.range * 0.8, 0xffe08a);
       }
-      if (inp.attackPressed && this.t > 0.15) this.queued = true;
+      if (inp.attackPressed && this.t > 0.1) this.queued = true;
       if (this.t >= dur) {
         if (this.queued && this.comboN < W.combo && this.stamina >= 8) this.startAttack();
         else { this.state = 'idle'; this.comboN = 0; }
       }
       return;
     }
-    // movement is relative to the camera, which the player can turn
-    const yaw = g.camYaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
-    const mx = c * inp.mx + s * inp.mz, mz = -s * inp.mx + c * inp.mz;
-    const mag = Math.min(1, Math.hypot(mx, mz));
     const blocking = inp.block && this.stamina > 0 && !W.ranged;
     if (blocking && this.state !== 'block') { this.state = 'block'; this.blockStart = g.time; }
     if (!blocking && this.state === 'block') this.state = 'idle';
     if (inp.block && W.ranged && !this.warnedBow) { this.warnedBow = true; g.ui.hint('You can\'t block with a bow. Roll out of the way!', 3); }
-    if (this.state === 'block') this.stamRegenDelay = 0.4;
-    const speed = (TYPES.player.speed + st.boots * 0.7) * (this.state === 'block' ? 0.4 : 1) * (inp.sprint && this.stamina > 5 ? 1.45 : 1);
-    if (mag > 0.1) {
-      this.tryMove(mx / Math.max(1, mag) * speed * dt, mz / Math.max(1, mag) * speed * dt);
-      if (this.state !== 'block') this.face = turnToward(this.face, Math.atan2(mx, mz), dt * 14);
-      this.speedNow = speed * mag;
-      if (inp.sprint) { this.stamina = Math.max(0, this.stamina - 14 * dt); this.stamRegenDelay = 0.3; }
+    if (this.state === 'block') { this.stamRegenDelay = 0.4; walk(0.4, 0); }
+    else walk(1, 14);
+    if (moving && inp.sprint) { this.stamina = Math.max(0, this.stamina - 14 * dt); this.stamRegenDelay = 0.3; }
+    if (W.ranged) {
+      if ((inp.attackPressed || inp.attackHeld) && this.shotCd <= 0 && this.stamina >= 5) this.shoot();
+    } else if (inp.attackPressed && this.stamina >= 8 && this.state !== 'block') { this.comboN = 0; this.startAttack(); }
+  }
+
+  startRoll(mx, mz, mag) {
+    this.state = 'roll'; this.t = 0.38; this.stamina -= 20; this.stamRegenDelay = 0.5; this.comboN = 0;
+    const d = mag > 0.1 ? { x: mx / mag, z: mz / mag } : { x: Math.sin(this.face), z: Math.cos(this.face) };
+    this.rollDir = d; this.face = Math.atan2(d.x, d.z);
+    this.game.audio.play('roll');
+  }
+
+  // hold attack to charge a spinning sweep; release to unleash it
+  updateCharge(dt, inp, W) {
+    const g = this.game;
+    if (!this.chargeRing) {
+      this.chargeRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0, depthWrite: false }));
+      this.chargeRing.rotation.x = -Math.PI / 2; g.scene.add(this.chargeRing);
     }
-    if (inp.rollPressed && this.stamina >= 20) {
-      this.state = 'roll'; this.t = 0.38; this.stamina -= 20; this.stamRegenDelay = 0.5;
-      const d = mag > 0.1 ? { x: mx / mag, z: mz / mag } : { x: Math.sin(this.face), z: Math.cos(this.face) };
-      this.rollDir = d; this.face = Math.atan2(d.x, d.z);
-      g.audio.play('roll');
-      return;
+    const free = this.state !== 'roll' && this.state !== 'spin' && this.state !== 'block' && this.state !== 'stagger';
+    if (!W.ranged && inp.attackHeld && free) this.holdT = (this.holdT || 0) + dt;
+    else {
+      if (!W.ranged && this.holdT >= 0.55 && !inp.attackHeld && this.stamina >= 20 && free) {
+        this.state = 'spin'; this.t = 0; this.didHit = false; this.comboN = 0;
+        this.stamina -= 25; this.stamRegenDelay = 0.7;
+      }
+      this.holdT = 0;
     }
-    if (inp.attackPressed) {
-      if (W.ranged) { if (this.shotCd <= 0 && this.stamina >= 5) this.shoot(); }
-      else if (this.stamina >= 8) { this.comboN = 0; this.startAttack(); }
-    }
+    const k = Math.min(1, Math.max(0, ((this.holdT || 0) - 0.2) / 0.35));
+    const r = this.chargeRing;
+    r.material.opacity = k > 0 ? 0.35 + k * 0.5 : 0;
+    r.material.color.setHex(k >= 1 ? 0xffffff : 0xffd24a);
+    r.scale.setScalar(1 + k * (W.range + 0.6));
+    r.position.set(this.x, heightAt(this.x, this.z) + 0.15, this.z);
   }
 
   nearestFoe(maxD, cone) {

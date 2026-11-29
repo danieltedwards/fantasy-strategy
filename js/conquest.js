@@ -3,7 +3,7 @@
 // guards and stand at the banner to take it. Rival houses raise men and send
 // war bands marching down the roads to take land from each other and from you.
 import * as THREE from 'three';
-import { SITES, siteById, heightAt } from './terrain.js';
+import { SITES, siteById, heightAt, addCollider } from './terrain.js';
 import { makeStronghold, waveFlag, setProgress } from './models.js';
 import { Unit } from './units.js';
 
@@ -28,6 +28,7 @@ export class Conquest {
   constructor(game) {
     this.game = game;
     this.sh = {};             // id -> { group, flag, ring, prog, site }
+    this.gates = [];
     this.bands = [];
     this.warT = WAR_TICK * 0.6; this.incomeT = INCOME_TICK;
     let seed = 7;
@@ -38,6 +39,12 @@ export class Conquest {
       built.group.position.set(s.x, heightAt(s.x, s.z), s.z);
       built.group.rotation.y = Math.atan2(-s.x, -s.z); // gates face the island's heart
       game.scene.add(built.group);
+      const ry = built.group.rotation.y, cy = Math.cos(ry), sy = Math.sin(ry);
+      const T = (x, z) => ({ x: s.x + x * cy + z * sy, z: s.z - x * sy + z * cy });
+      for (const c of built.cols) {
+        if (c.t === 'c') { const p = T(c.x, c.z); addCollider({ t: 'c', x: p.x, z: p.z, r: c.r }); }
+        else { const a = T(c.ax, c.az), b = T(c.bx, c.bz); addCollider({ t: 's', ax: a.x, az: a.z, bx: b.x, bz: b.z, r: c.r }); }
+      }
       // give each stronghold its own materials so it can turn see-through
       const solid = [], mats = [];
       built.group.traverse(o => {
@@ -47,10 +54,34 @@ export class Conquest {
         o.material = o.material.clone(); mats.push(o.material); solid.push(o);
       });
       this.sh[s.id] = { ...built, site: s, capture: 0, solid, mats };
+      if (s.seat) {
+        // the gate faces +z in the castle's own frame
+        const gx = Math.sin(built.group.rotation.y), gz = Math.cos(built.group.rotation.y);
+        this.gates.push({ x: s.x, z: s.z, R: 11.5, gi: { x: s.x + gx * 8, z: s.z + gz * 8 }, go: { x: s.x + gx * 15, z: s.z + gz * 15 } });
+      }
     }
   }
 
   get T() { return this.game.S.terr; }
+
+  // Route through a castle gate when one end of a walk is inside the walls and the other outside.
+  waypoint(x, z, tx, tz) {
+    for (const c of this.gates) {
+      const inA = Math.hypot(x - c.x, z - c.z) < c.R, inB = Math.hypot(tx - c.x, tz - c.z) < c.R;
+      if (inA === inB) continue;
+      // position along the gate axis and across it
+      const ux = (c.go.x - c.x) / 15, uz = (c.go.z - c.z) / 15;
+      const along = (x - c.x) * ux + (z - c.z) * uz, across = Math.abs((x - c.x) * uz - (z - c.z) * ux);
+      const lined = across < 3.2;
+      if (inA) return lined && along > 6.5 ? c.go : c.gi;
+      // outside and not in front of the gate: walk round the walls toward it
+      const au = Math.atan2(x - c.x, z - c.z), ag = Math.atan2(ux, uz);
+      let diff = ag - au; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > 0.6) { const an = au + Math.sign(diff) * 0.7; return { x: c.x + Math.sin(an) * (c.R + 6), z: c.z + Math.cos(an) * (c.R + 6) }; }
+      return lined && along > 11 && along < 17 ? c.gi : c.go;
+    }
+    return null;
+  }
 
   // fresh state for a new game
   static initial() {
@@ -153,22 +184,34 @@ export class Conquest {
     const canCapture = g.S.act >= 2 && t.owner !== 'player' && this.hostileHouses('player', t.owner);
     sh.ring.visible = canCapture;
     if (!canCapture) { sh.prog.visible = false; return; }
-    // any hostile soldier near the banner blocks the capture
-    const s = sh.site;
-    const blockers = g.units.some(u => u.alive && u.state !== 'dead' && u.team !== 'player' && g.hostile(g.player, u) && Math.hypot(u.x - s.x, u.z - s.z) < 14);
-    if (dPlayer < CAPTURE_R && !blockers && g.player.state !== 'dead') {
-      const T = g.captureTime();
+    const s = sh.site, p = g.player;
+    // only this stronghold's own defenders, standing near the banner, can stop a capture
+    const guards = sh.live.filter(u => u.alive && u.state !== 'dead');
+    const near = guards.filter(u => Math.hypot(u.x - s.x, u.z - s.z) < 11);
+    // when you go for the banner, the whole garrison comes to stop you
+    if (dPlayer < 16) for (const u of guards) { u.target = p; if (u.home) u.home.r = 30; }
+    const T = g.captureTime();
+    if (dPlayer < CAPTURE_R && !near.length && p.state !== 'dead') {
       sh.capture += dt;
       sh.prog.visible = true;
       setProgress(sh.prog, sh.capture / T);
-      if (sh.capture >= T) this.capture(id, 'player');
+      if (sh.capture >= T) { this.capture(id, 'player'); g.ui.capInfo = null; return; }
     } else if (sh.capture > 0) {
-      sh.capture = Math.max(0, sh.capture - dt * 2);
-      setProgress(sh.prog, sh.capture / CAPTURE_TIME);
+      sh.capture = Math.max(0, sh.capture - dt * 1.5);
+      setProgress(sh.prog, sh.capture / T);
       if (sh.capture === 0) sh.prog.visible = false;
     }
-    if (dPlayer < CAPTURE_R + 1 && blockers && Math.random() < dt * 0.5) g.ui.hint('Defeat the guards near the banner first.');
+    // tell the player exactly what is going on at this banner
+    if (dPlayer < 28) {
+      g.ui.capInfo = {
+        name: s.name, id,
+        left: guards.length, near: near.length,
+        prog: sh.capture / T, inRing: dPlayer < CAPTURE_R
+      };
+      g.ui.capInfoT = g.time;
+    }
   }
+
 
   capture(id, house) {
     const g = this.game, t = this.T[id], sh = this.sh[id];

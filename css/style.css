@@ -201,3 +201,24 @@ body.compact .sheet.map { width: min(720px, 100%); }
 body.rot #stage { left: var(--vw0); width: var(--sw); height: var(--sh); transform-origin: 0 0; transform: rotate(90deg); }
 body.rot #stage > *, body.rot #hud, body.rot #touch { position: absolute; }
 body.rot #view { width: 100%; height: 100%; }
+
+/* ------------------------------------------------------------ v4: clickable HUD, capture status, map */
+.hud-tl, #objective { pointer-events: auto; cursor: pointer; }
+.chip { color: var(--parch); font: inherit; font-weight: 800; }
+button.chip:active, .round:active { transform: translateY(1px); }
+#minimap { cursor: pointer; image-rendering: auto; background: #3c6e82; }
+#capbox { position: absolute; left: 50%; transform: translateX(-50%); bottom: 26%; padding: 8px 16px; border-radius: 8px; background: rgba(122,31,31,.92); border: 2px solid var(--gold); font-weight: 800; text-align: center; overflow: hidden; max-width: min(560px, calc(var(--sw, 100vw) * 0.8)); }
+#capbox.go { background: rgba(30,60,30,.92); }
+#capbox span { position: relative; z-index: 1; }
+#capbox i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(224,184,74,.55); }
+body.compact #capbox { bottom: 30%; font-size: .85rem; padding: 5px 12px; }
+.map-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-right: 40px; }
+.map-head h2 { margin: 0; }
+#bigmap { background: #3c6e82; image-rendering: auto; box-shadow: inset 0 0 40px rgba(0,0,0,.4); }
+.sheet.map { background: #e9dcb8; }
+.rows { display: grid; gap: 4px; margin: 8px 0; }
+.rows div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; background: #fff8e6; border-radius: 6px; border: 1px solid #d8c8a0; }
+.rows b { color: var(--wine); }
+.wep:disabled { opacity: .5; }
+.wep .note { font-weight: 500; font-size: .72rem; color: #6a5a46; max-width: 150px; }
+.sheet.arsenal .weps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }

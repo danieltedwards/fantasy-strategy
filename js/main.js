@@ -5,6 +5,7 @@ import { Player, Unit, FX, WEAPONS } from './units.js';
 import { Conquest, HOUSES, HOLDING, houseColor } from './conquest.js';
 import { Story, RANKS } from './story.js';
 import { UI } from './ui.js';
+import { World } from './world.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 
@@ -26,7 +27,7 @@ class Game {
     this.scene.background = new THREE.Color(0x9fc4d6);
     this.scene.fog = new THREE.Fog(0x9fc4d6, 70, 160);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
-    const hemi = new THREE.HemisphereLight(0xf2ecd8, 0x4a5a3a, 1.15); this.scene.add(hemi);
+    const hemi = new THREE.HemisphereLight(0xf2ecd8, 0x4a5a3a, 1.15); this.scene.add(hemi); this.hemi = hemi;
     this.sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -98,6 +99,7 @@ class Game {
     this.S = S;
     this.lastRank = S.rank;
     this.conquest = new Conquest(this);
+    this.world = new World(this);
     this.story = new Story(this);
     this.ui = new UI(this);
     this.conquest.refreshFlags();
@@ -120,11 +122,12 @@ class Game {
     const ta = a.team, tb = b.team;
     if (ta === tb) return false;
     if (ta === 'npc' || tb === 'npc' || ta === 'dummy' || tb === 'dummy') return false;
-    const special = t => ['bandit', 'arena', 'spar', 'emberguard', 'wyrm'].includes(t);
+    const special = t => ['bandit', 'arena', 'spar', 'emberguard', 'wyrm', 'monster'].includes(t);
     if (special(ta) || special(tb)) {
       const other = special(ta) ? tb : ta;
       if (other === 'player') return true;
-      return (ta === 'bandit' || tb === 'bandit' || ta === 'wyrm' || tb === 'wyrm') && !special(other);
+      const wild = t => t === 'bandit' || t === 'wyrm' || t === 'monster';
+      return (wild(ta) || wild(tb)) && !special(other) && other !== 'npc';
     }
     if ((ta === 'player' || tb === 'player') && this.S.act < 2) return false;
     return this.conquest.hostileHouses(ta, tb);
@@ -363,7 +366,10 @@ class Game {
       this.S.playTime = (this.S.playTime || 0) + dt;
       const p = this.player;
       const hpBefore = p.hp;
-      for (const u of this.units.slice()) if (u.alive) u.update(dt);
+      // a sliver of hit-stop on every blow you land
+      let simDt = dt;
+      if (this.hitStop > 0) { this.hitStop -= dt; simDt = dt * 0.08; }
+      for (const u of this.units.slice()) if (u.alive) u.update(u.isPlayer ? Math.max(simDt, dt * 0.5) : simDt);
       this.units = this.units.filter(u => u.alive);
       if (p.hp < hpBefore) { this.lastHurt = this.time; }
       // regeneration out of combat, faster by your own banners
@@ -374,6 +380,7 @@ class Game {
       this.separate();
       this.updateArrows(dt);
       this.conquest.update(dt);
+      this.world.update(dt);
       this.story.update(dt);
       this.nearInteract = this.findInteract();
       if (inp.usePressed && this.nearInteract) this.nearInteract.use();
