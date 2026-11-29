@@ -24,13 +24,17 @@ export function makeFigure(opts = {}) {
   const legL = new THREE.Group(), legR = new THREE.Group();
   [legL, legR].forEach((g, i) => {
     const l = box(0.28, 0.8, 0.3, opts.skirt ? color : DARK); l.position.y = -0.4; g.add(l);
-    const b = box(0.32, 0.18, 0.4, LEATHER); b.position.set(0, -0.78, 0.05); g.add(b);
+    const b = box(0.32, 0.2, 0.44, LEATHER); b.position.set(0, -0.76, 0.06); g.add(b);
+    if (opts.helm !== false) { const knee = box(0.3, 0.14, 0.1, STEEL); knee.position.set(0, -0.36, 0.16); g.add(knee); }
     g.position.set(i ? 0.18 : -0.18, 0.85, 0);
     rig.add(g);
   });
   const body = new THREE.Group(); body.position.y = 0.85; rig.add(body);
   const torso = box(0.72, 0.85, 0.42, color); torso.position.y = 0.45; body.add(torso);
   const belt = box(0.74, 0.12, 0.44, LEATHER); belt.position.y = 0.1; body.add(belt);
+  const buckle = box(0.14, 0.12, 0.05, trim); buckle.position.set(0, 0.1, 0.23); body.add(buckle);
+  const collar = cyl(0.3, 0.36, 0.14, opts.helm === false ? color : STEEL, 8); collar.position.y = 0.92; body.add(collar);
+  if (opts.helm !== false) [-1, 1].forEach(sx => { const pd = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(STEEL)); pd.position.set(sx * 0.42, 0.78, 0); pd.scale.set(1, 0.8, 1.1); body.add(pd); });
   const stripe = box(0.16, 0.86, 0.44, trim); stripe.position.y = 0.45; body.add(stripe);
   if (opts.skirt) { const sk = cyl(0.3, 0.55, 0.7, color, 7); sk.position.y = -0.25; body.add(sk); }
 
@@ -40,20 +44,27 @@ export function makeFigure(opts = {}) {
     const hair = box(0.46, 0.18, 0.46, opts.hair ?? 0x4a3020); hair.position.y = 0.42; head.add(hair);
     if (opts.hood) { const hd = box(0.52, 0.5, 0.5, opts.hood); hd.position.set(0, 0.26, -0.04); head.add(hd); const f = box(0.36, 0.3, 0.1, SKIN); f.position.set(0, 0.18, 0.22); head.add(f); }
   } else {
-    const helm = cyl(0.24, 0.26, 0.5, opts.helmColor ?? STEEL, 7); helm.position.y = 0.22; head.add(helm);
-    const visor = box(0.3, 0.06, 0.06, DARK); visor.position.set(0, 0.26, 0.24); head.add(visor);
+    const helm = cyl(0.24, 0.27, 0.5, opts.helmColor ?? STEEL, 10); helm.position.y = 0.22; head.add(helm);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(opts.helmColor ?? STEEL)); dome.position.y = 0.46; head.add(dome);
+    const visor = box(0.3, 0.05, 0.06, DARK); visor.position.set(0, 0.28, 0.25); head.add(visor);
+    const breath = box(0.04, 0.16, 0.05, DARK); breath.position.set(0, 0.14, 0.26); head.add(breath);
+    const ridge = box(0.05, 0.08, 0.5, trim); ridge.position.set(0, 0.68, 0); head.add(ridge);
     if (opts.plume) { const p = box(0.08, 0.32, 0.4, opts.plume); p.position.set(0, 0.6, -0.04); head.add(p); }
   }
   if (opts.crown) { const cr = cyl(0.27, 0.27, 0.12, 0xe0b84a, 7); cr.position.y = 0.5; head.add(cr); }
 
   const armR = new THREE.Group(); armR.position.set(0.48, 0.78, 0); body.add(armR);
   const ar = box(0.22, 0.7, 0.24, color); ar.position.y = -0.3; armR.add(ar);
-  const hand = box(0.22, 0.2, 0.22, opts.helm === false ? SKIN : STEEL); hand.position.y = -0.7; armR.add(hand);
+  const hand = box(0.24, 0.22, 0.24, opts.helm === false ? SKIN : STEEL); hand.position.y = -0.7; armR.add(hand);
+  const cuff = box(0.26, 0.1, 0.26, opts.helm === false ? LEATHER : STEEL); cuff.position.y = -0.56; armR.add(cuff);
   const weapon = new THREE.Group(); weapon.position.set(0, -0.72, 0.05); armR.add(weapon);
   const w = opts.weapon ?? 'sword';
   if (w === 'sword') {
-    const blade = box(0.09, 0.08, 1.3, STEEL); blade.position.z = 0.78; weapon.add(blade);
-    const guard = box(0.42, 0.08, 0.08, trim); guard.position.z = 0.12; weapon.add(guard);
+    const blade = box(0.1, 0.05, 1.25, 0xc8d0d8); blade.position.z = 0.76; weapon.add(blade);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 4), mat(0xc8d0d8)); tip.rotation.x = Math.PI / 2; tip.position.z = 1.48; weapon.add(tip);
+    const fuller = box(0.03, 0.06, 1.0, 0x8a929a); fuller.position.z = 0.7; weapon.add(fuller);
+    const guard = box(0.46, 0.08, 0.08, trim); guard.position.z = 0.12; weapon.add(guard);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), mat(trim)); pommel.position.z = -0.12; weapon.add(pommel);
   } else if (w === 'greatsword') {
     const blade = box(0.14, 0.1, 2.1, STEEL); blade.position.z = 1.2; weapon.add(blade);
     const guard = box(0.6, 0.1, 0.1, trim); guard.position.z = 0.16; weapon.add(guard);
@@ -74,8 +85,13 @@ export function makeFigure(opts = {}) {
   const armL = new THREE.Group(); armL.position.set(-0.48, 0.78, 0); body.add(armL);
   const al = box(0.22, 0.7, 0.24, color); al.position.y = -0.3; armL.add(al);
   if (opts.shield !== false) {
-    const sh = box(0.7, 0.9, 0.1, opts.shieldColor ?? trim); sh.position.set(-0.1, -0.45, 0.22); armL.add(sh);
-    const boss = box(0.2, 0.2, 0.06, color); boss.position.set(-0.1, -0.45, 0.3); armL.add(boss);
+    // a heater shield: flat top, pointed bottom, rimmed, with the house colour quartered over trim
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.36, 0.42); shape.lineTo(0.36, 0.42); shape.lineTo(0.36, 0.02); shape.quadraticCurveTo(0.3, -0.36, 0, -0.52); shape.quadraticCurveTo(-0.3, -0.36, -0.36, 0.02); shape.closePath();
+    const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 1 });
+    const sh = new THREE.Mesh(sg, mat(opts.shieldColor ?? trim)); sh.position.set(-0.1, -0.42, 0.18); armL.add(sh);
+    const band = box(0.12, 0.86, 0.04, color); band.position.set(-0.1, -0.47, 0.3); armL.add(band);
+    const band2 = box(0.66, 0.12, 0.04, color); band2.position.set(-0.1, -0.3, 0.3); armL.add(band2);
     armL.userData.shield = sh;
   }
   if (opts.cape) {

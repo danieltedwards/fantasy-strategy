@@ -84,7 +84,7 @@ export class Unit {
     if (this.state === 'roll' && this.isPlayer) return false;
     const facingFrom = from ? Math.abs(angDiff(Math.atan2(from.x - this.x, from.z - this.z), this.face)) < 1.25 : false;
     if (this.state === 'block' && facingFrom) {
-      if (this.isPlayer && g.time - this.blockStart < 0.22 && from && !from.isPlayer) {
+      if (this.isPlayer && g.time - this.blockStart < 0.22 + this.attr('prowess') * 0.008 && from && !from.isPlayer) {
         from.stagger(1.1);
         g.fx.text(this.x, 2.6, this.z, 'PARRY!', '#ffd24a', 1.3);
         g.fx.burst(this.x + Math.sin(this.face), 1.6, this.z + Math.cos(this.face), 0xffe08a, 14);
@@ -342,6 +342,16 @@ export function turnToward(a, b, k) {
   return a + Math.max(-k, Math.min(k, d));
 }
 
+// ---------------------------------------------------------------- weapons
+// dmg / spd are multipliers; combo is the number of hits in a full chain (the last is heavy).
+export const WEAPONS = {
+  sword:      { name: 'Arming Sword', icon: '🗡', dmg: 1.0, spd: 1.0, range: 2.7, arc: 2.2, combo: 3, cost: 0, model: 'sword', shield: true, note: 'Balanced. Fast 3-hit combo, shield for blocking.' },
+  spear:      { name: 'War Spear', icon: '🔱', dmg: 0.9, spd: 1.1, range: 3.9, arc: 1.2, combo: 3, cost: 80, model: 'spear', shield: true, note: 'Long reach, narrow thrusts. Keep them at bay.' },
+  axe:        { name: 'Bearded Axe', icon: '🪓', dmg: 1.45, spd: 0.78, range: 2.6, arc: 2.5, combo: 2, cost: 120, model: 'axe', shield: true, note: 'Slow, brutal, wide. Every second blow staggers.' },
+  bow:        { name: 'Yew Longbow', icon: '🏹', dmg: 0.85, spd: 1.0, range: 24, ranged: true, cost: 140, model: 'bow', shield: false, note: 'Shoot from range. No blocking: roll instead.' },
+  greatsword: { name: 'Greatsword', icon: '⚔', dmg: 1.75, spd: 0.68, range: 3.4, arc: 2.9, combo: 2, cost: 320, model: 'greatsword', shield: false, rank: 2, note: 'Two-handed. Huge sweeping blows. Parry with the blade.' }
+};
+
 // ---------------------------------------------------------------- the knight
 export class Player extends Unit {
   constructor(game, opts) {
@@ -349,27 +359,33 @@ export class Player extends Unit {
     this.isPlayer = true;
     this.stamina = 100; this.staminaMax = 100;
     this.blockStart = -9;
-    this.comboN = 0; this.queued = false;
+    this.comboN = 0; this.queued = false; this.shotCd = 0;
   }
-  setLook(color) {
-    // tabard colour changes with the house you serve
-    this.game.scene.remove(this.mesh);
+  weapon() { return WEAPONS[this.game.S.weapon] || WEAPONS.sword; }
+  attr(k) { return (this.game.S.attr || {})[k] || 0; }
+  // rebuild the model: tabard colour, house trim, and the weapon in hand
+  setLook(color, trim = 0xd6aa4a) {
     const prev = this.mesh;
-    this.mesh = makeFigure({ color, trim: 0xd6aa4a, cape: color, plume: 0xd6aa4a });
+    this.game.scene.remove(prev);
+    const w = this.weapon();
+    this.mesh = makeFigure({ color, trim, cape: color, plume: trim, weapon: w.model, shield: w.shield ? undefined : false, shieldColor: trim, scale: 1.15 });
     this.parts = this.mesh.userData.parts; this.rig = this.mesh.userData.rig;
+    this.mesh.position.copy(prev.position);
     this.game.scene.add(this.mesh);
     prev.traverse(o => o.geometry && o.geometry.dispose());
   }
   stats() { return this.game.S.stats; }
+  dmgMul() { return 1 + this.attr('prowess') * 0.06; }
+  speedMul() { return 1 + this.attr('prowess') * 0.02; }
 
   control(dt, inp) {
-    const g = this.game, st = this.stats();
+    const g = this.game, st = this.stats(), W = this.weapon();
     this.speedNow = 0;
     if (this.state === 'dead') return;
-    // stamina
+    this.shotCd -= dt;
     if (this.state !== 'block' && this.state !== 'attack' && this.state !== 'roll') {
       this.stamRegenDelay = (this.stamRegenDelay || 0) - dt;
-      if (this.stamRegenDelay <= 0) this.stamina = Math.min(this.staminaMax, this.stamina + 32 * dt);
+      if (this.stamRegenDelay <= 0) this.stamina = Math.min(this.staminaMax, this.stamina + (32 + this.attr('fortitude') * 2) * dt);
     }
     if (this.state === 'stagger') { this.t -= dt; if (this.t <= 0) this.state = 'idle'; return; }
     if (this.state === 'roll') {
@@ -379,38 +395,47 @@ export class Player extends Unit {
       return;
     }
     if (this.state === 'attack') {
-      this.t += dt;
-      const dur = this.comboN === 3 ? 0.46 : 0.32;
-      const hitAt = this.comboN === 3 ? 0.2 : 0.12;
+      this.t += dt * W.spd * this.speedMul();
+      if (W.ranged) {
+        this.atkPhase = this.t < 0.12 ? 'wind' : 'hit';
+        if (this.t >= 0.28) this.state = 'idle';
+        return;
+      }
+      const last = this.comboN === W.combo;
+      const dur = last ? 0.46 : 0.32;
+      const hitAt = last ? 0.2 : 0.12;
       this.atkPhase = this.t < hitAt ? 'wind' : 'hit';
       if (!this.didHit && this.t >= hitAt) {
         this.didHit = true;
-        const heavy = this.comboN === 3;
-        const dmg = (TYPES.player.dmg + st.sword * 6 + st.level * 1.5) * (heavy ? 1.7 : 1);
-        g.audio.play('swing');
+        const heavy = last;
+        const dmg = (TYPES.player.dmg + st.sword * 6 + st.level * 1.5) * W.dmg * this.dmgMul() * (heavy ? 1.7 : 1);
+        g.audio.play(heavy ? 'heavy' : 'swing');
         this.tryMove(Math.sin(this.face) * 0.5, Math.cos(this.face) * 0.5);
-        this.strikeArc(TYPES.player.range + (heavy ? 0.4 : 0), heavy ? 2.8 : TYPES.player.arc, dmg, heavy);
-        if (heavy) g.fx.ring(this.x + Math.sin(this.face) * 1.5, this.z + Math.cos(this.face) * 1.5, 2.2, 0xffe08a);
+        this.strikeArc(W.range + (heavy ? 0.4 : 0), heavy ? W.arc + 0.6 : W.arc, dmg, heavy);
+        if (heavy) g.fx.ring(this.x + Math.sin(this.face) * 1.5, this.z + Math.cos(this.face) * 1.5, W.range * 0.8, 0xffe08a);
       }
       if (inp.attackPressed && this.t > 0.15) this.queued = true;
       if (this.t >= dur) {
-        if (this.queued && this.comboN < 3 && this.stamina >= 8) { this.startAttack(); }
+        if (this.queued && this.comboN < W.combo && this.stamina >= 8) this.startAttack();
         else { this.state = 'idle'; this.comboN = 0; }
       }
       return;
     }
-    // movement
-    const mx = inp.mx, mz = inp.mz, mag = Math.min(1, Math.hypot(mx, mz));
-    const blocking = inp.block && this.stamina > 0;
+    // movement is relative to the camera, which the player can turn
+    const yaw = g.camYaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
+    const mx = c * inp.mx + s * inp.mz, mz = -s * inp.mx + c * inp.mz;
+    const mag = Math.min(1, Math.hypot(mx, mz));
+    const blocking = inp.block && this.stamina > 0 && !W.ranged;
     if (blocking && this.state !== 'block') { this.state = 'block'; this.blockStart = g.time; }
     if (!blocking && this.state === 'block') this.state = 'idle';
+    if (inp.block && W.ranged && !this.warnedBow) { this.warnedBow = true; g.ui.hint('You can\'t block with a bow. Roll out of the way!', 3); }
     if (this.state === 'block') this.stamRegenDelay = 0.4;
     const speed = (TYPES.player.speed + st.boots * 0.7) * (this.state === 'block' ? 0.4 : 1) * (inp.sprint && this.stamina > 5 ? 1.45 : 1);
     if (mag > 0.1) {
       this.tryMove(mx / Math.max(1, mag) * speed * dt, mz / Math.max(1, mag) * speed * dt);
       if (this.state !== 'block') this.face = turnToward(this.face, Math.atan2(mx, mz), dt * 14);
       this.speedNow = speed * mag;
-      if (inp.sprint) this.stamina = Math.max(0, this.stamina - 14 * dt), this.stamRegenDelay = 0.3;
+      if (inp.sprint) { this.stamina = Math.max(0, this.stamina - 14 * dt); this.stamRegenDelay = 0.3; }
     }
     if (inp.rollPressed && this.stamina >= 20) {
       this.state = 'roll'; this.t = 0.38; this.stamina -= 20; this.stamRegenDelay = 0.5;
@@ -419,25 +444,46 @@ export class Player extends Unit {
       g.audio.play('roll');
       return;
     }
-    if (inp.attackPressed && this.stamina >= 8) { this.comboN = 0; this.startAttack(); }
+    if (inp.attackPressed) {
+      if (W.ranged) { if (this.shotCd <= 0 && this.stamina >= 5) this.shoot(); }
+      else if (this.stamina >= 8) { this.comboN = 0; this.startAttack(); }
+    }
   }
 
-  startAttack() {
+  nearestFoe(maxD, cone) {
     const g = this.game;
-    this.state = 'attack'; this.t = 0; this.didHit = false; this.queued = false;
-    this.comboN = this.comboN + 1;
-    this.stamina -= this.comboN === 3 ? 16 : 9; this.stamRegenDelay = 0.6;
-    // aim assist: turn toward the nearest foe in front
-    let best = null, bd = 5.5;
+    let best = null, bs = 1e9;
     for (const u of g.units) {
       if (u === this || !u.alive || u.state === 'dead') continue;
       if (!g.hostile(this, u) && !u.cfg.dummy) continue;
       const d = this.dist(u);
+      if (d > maxD) continue;
       const a = Math.abs(angDiff(Math.atan2(u.x - this.x, u.z - this.z), this.face));
-      const score = d + a * 2;
-      if (d < 5.5 && score < bd + 3 && (!best || score < best.s)) { best = { u, s: score }; }
+      if (a > cone) continue;
+      const score = d + a * 4;
+      if (score < bs) { bs = score; best = u; }
     }
-    if (best) this.face = Math.atan2(best.u.x - this.x, best.u.z - this.z);
+    return best;
+  }
+
+  shoot() {
+    const g = this.game, W = this.weapon(), st = this.stats();
+    const t = this.nearestFoe(W.range, 1.0) || this.nearestFoe(10, Math.PI);
+    if (t) this.face = Math.atan2(t.x - this.x, t.z - this.z);
+    this.state = 'attack'; this.t = 0; this.atkPhase = 'wind';
+    this.stamina -= 5; this.stamRegenDelay = 0.4;
+    this.shotCd = 0.45 / this.speedMul();
+    const dmg = (TYPES.player.dmg + st.sword * 6 + st.level * 1.5) * W.dmg * this.dmgMul();
+    g.shootArrow(this, t, { dmg, speed: 30, dir: this.face, life: 1.0 });
+  }
+
+  startAttack() {
+    const W = this.weapon();
+    this.state = 'attack'; this.t = 0; this.didHit = false; this.queued = false;
+    this.comboN = this.comboN + 1;
+    this.stamina -= this.comboN === W.combo ? 16 : 9; this.stamRegenDelay = 0.6;
+    const best = this.nearestFoe(Math.max(5.5, W.range + 2), 1.3);
+    if (best) this.face = Math.atan2(best.x - this.x, best.z - this.z);
   }
 
   update(dt) {

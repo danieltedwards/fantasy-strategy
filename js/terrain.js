@@ -7,8 +7,9 @@ const MAP = globalThis.OB.MAP;
 export const SCALE = 2.5;                       // map pixels per world unit
 export const toWorld = (mx, my) => ({ x: mx / SCALE - 200, z: my / SCALE - 260 });
 export const W = 400, D = 520;                 // world extent (x: -200..200, z: -260..260)
-const STEP = 2;                                 // heightmap cell size
-const NX = W / STEP + 1, NZ = D / STEP + 1;
+const STEP = 1.6;                               // heightmap cell size
+const NX = Math.round(W / STEP) + 1, NZ = Math.round(D / STEP) + 1;
+const DENS = (STEP / 2) ** 2;                  // keeps scatter density independent of grid size
 
 export const SITES = MAP.SITES.map(s => ({ ...s, ...toWorld(s.x, s.y) }));
 export const siteById = Object.fromEntries(SITES.map(s => [s.id, s]));
@@ -174,7 +175,7 @@ export function buildTerrain(scene) {
     else {
       const n = nearestSite(x, z);
       c = REGION_GRASS[n.region].slice();
-      const v = fbm(x * 0.08, z * 0.08) * 0.18 - 0.09;
+      const v = fbm(x * 0.08, z * 0.08) * 0.18 - 0.09 + (hash(i * 3, j * 5) - 0.5) * 0.05;
       c = c.map(ch => ch + v);
       if (rd < 2.2) c = dirt;
       else if (rd < 3.2) c = c.map((ch, q) => (ch + dirt[q]) / 2);
@@ -194,7 +195,7 @@ export function buildTerrain(scene) {
 
   // sea
   const seaTex = waterTexture();
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1600), new THREE.MeshLambertMaterial({ color: 0x2d6f8c, map: seaTex, transparent: true, opacity: 0.92 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1600), new THREE.MeshPhongMaterial({ color: 0x2d6f8c, map: seaTex, transparent: true, opacity: 0.9, shininess: 80, specular: 0x9ec8d8 }));
   water.rotation.x = -Math.PI / 2;
   water.position.y = 0.05;
   scene.add(water);
@@ -220,19 +221,19 @@ function waterTexture() {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(70, 80);
-  t.magFilter = THREE.NearestFilter;
+  t.anisotropy = 4;
   return t;
 }
 
 // trees and rocks, as instanced meshes
 function scatter(scene) {
-  const trunks = [], crowns = [], pines = [], rocks = [];
+  const trunks = [], crowns = [], pines = [], rocks = [], bushes = [], grass = [], flowers = [];
   for (let j = 0; j < NZ; j += 1) {
     for (let i = 0; i < NX; i += 1) {
       const x = -200 + i * STEP + (hash(i, j) - 0.5) * 1.8, z = -260 + j * STEP + (hash(j, i) - 0.5) * 1.8;
       const idx = j * NX + i;
       const h = H[idx], d = COAST_D[idx], rd = ROAD_D[idx];
-      if (d < 5 || rd < 4 || h < 0.6) continue;
+      if (d < 5 || rd < 2.6 || h < 0.6) continue;
       const r = Math.hypot(x - CROWN.x, z - CROWN.z);
       if (r < 8) continue;
       let nearSite = false;
@@ -240,13 +241,18 @@ function scatter(scene) {
       if (nearSite) continue;
       const forest = fbm(x * 0.025 + 40, z * 0.025 - 13);
       const roll = hash(i * 7 + 3, j * 13 + 1);
-      if (r < CROWN_R) { if (roll < 0.012) rocks.push([x, h, z, 0.8 + hash(i, j + 9) * 1.6]); continue; }
-      if (forest > 0.56 && roll < (forest - 0.5) * 0.9) {
+      if (r < CROWN_R) { if (roll < 0.012 * DENS) rocks.push([x, h, z, 0.8 + hash(i, j + 9) * 1.6]); continue; }
+      if (forest > 0.56 && roll < (forest - 0.5) * 0.9 * DENS) {
         const n = nearestSite(x, z);
         const s = 0.8 + hash(i + 5, j) * 0.7;
         if (n.region === 'highmoors' || n.region === 'gatelands' || h > 5) pines.push([x, h, z, s]);
         else { trunks.push([x, h, z, s]); crowns.push([x, h, z, s]); }
-      } else if (roll < 0.004) rocks.push([x, h, z, 0.6 + hash(i, j + 3) * 1.2]);
+      } else if (roll < 0.004 * DENS) rocks.push([x, h, z, 0.6 + hash(i, j + 3) * 1.2]);
+      else if (roll < 0.004 * DENS + 0.05 * DENS && h < 9) bushes.push([x, h, z, 0.5 + hash(i + 2, j) * 0.6]);
+      else if (roll < 0.25 * DENS && h < 10) {
+        const fl = hash(i + 9, j + 4);
+        if (fl < 0.12) flowers.push([x, h, z, fl < 0.04 ? 0 : fl < 0.08 ? 1 : 2]); else grass.push([x, h, z, 0.6 + fl * 0.8]);
+      }
     }
   }
   const lam = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
@@ -266,6 +272,18 @@ function scatter(scene) {
   const cm = place(crownGeo, lam(0x3f7a35), crowns, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0, p[2], 0); });
   crowns.forEach((p, k) => cm.setColorAt(k, new THREE.Color().setHSL(0.27 + hash(k, 1) * 0.07, 0.45, 0.28 + hash(k, 2) * 0.1)));
   place(pineGeo, lam(0x2f5a3a), pines, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); });
+  const bushGeo = new THREE.IcosahedronGeometry(0.9, 0); bushGeo.scale(1, 0.7, 1); bushGeo.translate(0, 0.45, 0);
+  const bm = place(bushGeo, lam(0x4f7a3a), bushes, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0, p[0] * 3, 0); });
+  bushes.forEach((p, k) => bm.setColorAt(k, new THREE.Color().setHSL(0.25 + hash(k, 5) * 0.08, 0.4, 0.3 + hash(k, 6) * 0.1)));
+  const tuftGeo = new THREE.ConeGeometry(0.22, 0.7, 3); tuftGeo.translate(0, 0.32, 0);
+  const tm = place(tuftGeo, lam(0x6f9a45), grass, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.set(p[3], p[3] * (0.8 + (p[0] % 1) * 0.6), p[3]); o.rotation.set((p[2] % 1) * 0.4, p[0], 0); });
+  tm.castShadow = false;
+  grass.forEach((p, k) => tm.setColorAt(k, new THREE.Color().setHSL(0.2 + hash(k, 7) * 0.08, 0.45, 0.32 + hash(k, 8) * 0.12)));
+  const flowerGeo = new THREE.IcosahedronGeometry(0.16, 0); flowerGeo.translate(0, 0.35, 0);
+  const fm = place(flowerGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), flowers, (o, p) => { o.position.set(p[0], p[1], p[2]); });
+  fm.castShadow = false;
+  const FC = [0xf2e46a, 0xe86a8a, 0xb88ae8];
+  flowers.forEach((p, k) => fm.setColorAt(k, new THREE.Color(FC[p[3]])));
   place(rockGeo, lam(0x8a857c), rocks, (o, p) => { o.position.set(p[0], p[1] + p[3] * 0.3, p[2]); o.scale.set(p[3], p[3] * 0.7, p[3]); o.rotation.set(p[0], p[2], 0); });
 }
 

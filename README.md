@@ -13,16 +13,31 @@ A medieval fantasy action game for the browser. You play a squire on the isle of
 - **Replay.** Your house changes your holding, your allies, your enemies and your war.
 
 ## Controls
+Phones and tablets play in **landscape**.
+
 | | Keyboard / mouse | Touch |
 |---|---|---|
 | Move | WASD / arrows | Stick |
-| Attack (tap again for a combo) | J / left click | ⚔ |
+| Attack (tap again for a combo) | J / left click | ⚔ (🏹 with the bow) |
 | Block (time it to parry) | K / right click (hold) | 🛡 (hold) |
 | Dodge roll | Space | ↻ |
 | Sprint | Shift | |
-| Talk / muster at your banner | E | Use |
+| Turn the camera 360° | Q / E, or middle-drag | Two-finger twist |
+| Zoom | Mouse wheel | Pinch |
+| Switch weapon | 1–5 or R | Weapon button |
+| Character and attributes | C | 👤 |
+| Talk / muster at your banner | F | Use |
 | Map (tap a banner to ride there) | M | 🗺 |
 | Pause | Esc | ⏸ |
+
+## Weapons and attributes
+- **Weapons:** arming sword (balanced), war spear (long reach), bearded axe (slow, wide, staggers), yew longbow (ranged, no blocking), greatsword (huge sweeps; sold to Lords and above). Buy them at the armoury by your banners, and raise *Weapon forging* at the smithy to make every one of them hit harder.
+- **Attributes:** 1 point each level, 2 each new rank, up to 10 in each.
+  - **Prowess:** more damage, faster strikes, wider parry window.
+  - **Fortitude:** more health and stamina, faster recovery.
+  - **Command:** more men-at-arms, stronger men, bigger garrisons, cheaper recruits.
+  - **Honor:** larger tithes, lower prices, faster captures.
+- **Buildings** you stand behind, and the walls of any castle you fight inside, turn see-through.
 
 ## Install it like an app
 Open the link, then: **iPhone** Share → Add to Home Screen · **Android** ⋮ → Install app. Once installed it opens full screen and works offline. Progress saves on the device.

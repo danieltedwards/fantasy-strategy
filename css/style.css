@@ -141,3 +141,58 @@ body.touch #minimap { width: 96px; height: 125px; }
 .newrow { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .newrow input { font: inherit; font-weight: 800; font-size: 1.1rem; padding: 12px 14px; border-radius: 8px; border: 2px solid var(--gold-d); background: var(--parch); color: var(--ink); width: 11rem; -webkit-user-select: text; user-select: text; }
 .title-card .small { font-size: .85rem; opacity: .85; text-shadow: 0 1px 3px #000; }
+
+/* ------------------------------------------------------------ v3: weapons, character, landscape */
+.wchip { padding: 2px 10px; font-size: 1.15rem; pointer-events: auto; color: var(--parch); }
+.round { position: relative; }
+.badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--hp); color: #fff; font-size: .72rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--ink); animation: bob .6s ease-in-out infinite alternate; }
+.tb.weapon { right: 112px; bottom: 86px; width: 52px; height: 52px; font-size: 1.4rem; background: radial-gradient(circle at 40% 30%, #c9a24a, #6a4a14); }
+.tb.use { right: 172px; bottom: 90px; }
+.pts-line { margin: 0 0 10px; font-weight: 600; }
+.pts-line b { color: #fff; background: var(--hp); border-radius: 6px; padding: 0 7px; }
+.attrs { display: grid; gap: 8px; margin-bottom: 12px; }
+.attr { display: grid; grid-template-columns: 34px 1fr 44px; gap: 10px; align-items: center; background: #fff8e6; border: 2px solid var(--gold-d); border-radius: 10px; padding: 8px 10px; }
+.attr .ic { font-size: 1.4rem; text-align: center; }
+.attr .ad { display: grid; gap: 2px; min-width: 0; }
+.attr .ad small { color: #6a5a46; font-weight: 600; line-height: 1.25; }
+.attr .lv { color: var(--gold-d); font-size: .85rem; }
+.dots { display: flex; gap: 3px; margin-top: 2px; }
+.dots i { width: 14px; height: 6px; border-radius: 2px; background: #d8c8a0; }
+.dots i.on { background: var(--wine-l); }
+.plus { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--wine); color: #fff; font-size: 1.5rem; font-weight: 800; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+.plus:disabled { background: #c8b89a; box-shadow: none; }
+.weps { display: flex; flex-wrap: wrap; gap: 8px; }
+.wep { display: grid; justify-items: center; gap: 2px; min-width: 88px; padding: 8px; border-radius: 10px; border: 2px solid var(--gold-d); background: #fff8e6; color: var(--ink); }
+.wep span { font-size: 1.6rem; }
+.wep small { font-weight: 700; font-size: .75rem; }
+.wep.on { background: var(--gold); }
+.sheet .small { font-size: .85rem; margin-top: 8px; }
+#rotate { position: fixed; inset: 0; z-index: 30; background: var(--ink); display: grid; place-content: center; justify-items: center; gap: 20px; text-align: center; padding: 24px; }
+#rotate p { font-family: var(--f-d); font-weight: 800; font-size: 1.3rem; color: var(--gold); margin: 0; }
+#rotate .phone { width: 60px; height: 100px; border: 4px solid var(--parch); border-radius: 12px; animation: turnphone 1.8s ease-in-out infinite; }
+@keyframes turnphone { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+/* landscape phones: compact everything */
+@media (orientation: landscape) and (max-height: 500px) {
+  .hud-tl { width: min(210px, 30vw); gap: 3px; }
+  .who-row { font-size: .82rem; }
+  .bar.hp { height: 13px; }
+  .round { width: 34px; height: 34px; font-size: .95rem; }
+  .chip { padding: 2px 8px 2px 5px; font-size: .9rem; }
+  body.touch #minimap { width: 78px; height: 101px; top: calc(max(8px, env(safe-area-inset-top)) + 42px); }
+  #objective { font-size: .82rem; padding: 4px 10px; }
+  body.touch #objective { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 440px); min-width: 0; width: max-content; }
+  body.touch #objective .obj-tag { display: none; }
+  body.touch #bossbar { top: calc(max(8px, env(safe-area-inset-top)) + 4px); width: 34vw; }
+  #bossbar #boss-name { font-size: .8rem; }
+  #hint { bottom: 34%; font-size: .9rem; }
+  #stick { width: 116px; height: 116px; bottom: max(16px, env(safe-area-inset-bottom)); }
+  .tbtns { bottom: max(14px, env(safe-area-inset-bottom)); transform: scale(.9); transform-origin: right bottom; }
+  .dlg p { font-size: 1rem; margin: 2px 0 8px; }
+  .sheet { padding: 12px 14px; max-height: calc(100dvh - 16px); }
+  .sheet h2 { font-size: 1.25rem; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #bigmap { max-height: 62dvh; }
+  #banner { inset: 16% 0 auto; }
+  #toasts { top: 22%; }
+  .sheet.map { width: min(720px, 100%); }
+}

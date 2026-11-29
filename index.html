@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Oathbound</title>
   <meta name="description" content="Oathbound: fight and conquer your way from squire to king of the isle of Hallowmere.">
   <meta name="theme-color" content="#1b1510">
@@ -34,6 +34,8 @@
     <div class="hud-tr">
       <div class="chip"><span class="coin"></span><b id="gold">0</b></div>
       <div class="chip" title="Men-at-arms following you"><span class="men">⚑</span><b id="men">0</b></div>
+      <button class="chip wchip" id="w-chip" title="Switch weapon (R)"><span id="w-icon">🗡</span></button>
+      <button class="round" id="b-char" aria-label="Character">👤<span id="pts" class="badge" hidden>0</span></button>
       <button class="round" id="b-map" aria-label="Map">🗺</button>
       <button class="round" id="b-pause" aria-label="Pause">⏸</button>
     </div>
@@ -52,6 +54,7 @@
     <div class="tbtns">
       <button id="b-use" class="tb use" hidden><span id="use-label">Use</span></button>
       <button id="b-roll" class="tb roll" aria-label="Roll">↻</button>
+      <button id="b-weapon" class="tb weapon" aria-label="Switch weapon" hidden>🗡</button>
       <button id="b-block" class="tb block" aria-label="Block">🛡</button>
       <button id="b-attack" class="tb attack" aria-label="Attack">⚔</button>
     </div>
@@ -61,6 +64,7 @@
   <div id="caption" hidden></div>
   <div id="panel" hidden></div>
   <div id="title" hidden></div>
+  <div id="rotate" hidden><div class="phone"></div><p>Turn your phone sideways to play</p></div>
 
   <script src="js/map.js"></script>
   <script type="module" src="js/main.js"></script>

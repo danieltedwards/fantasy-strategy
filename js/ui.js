@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SITES, siteById, paintIsland, W, D } from './terrain.js';
 import { HOUSES, houseColor } from './conquest.js';
 import { RANKS } from './story.js';
+import { WEAPONS } from './units.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -19,6 +20,8 @@ export class UI {
     this.dirty = true;
     $('#b-map').onclick = () => this.openMap();
     $('#b-pause').onclick = () => this.openPause();
+    $('#b-char').onclick = () => this.openCharacter();
+    $('#w-chip').onclick = () => this.game.cycleWeapon(1);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -34,6 +37,11 @@ export class UI {
     $('#lvl').textContent = `Lv ${st.level}`;
     $('#gold').textContent = Math.floor(S.gold);
     $('#men').textContent = g.followers().length;
+    const W = WEAPONS[S.weapon] || WEAPONS.sword;
+    $('#w-icon').textContent = W.icon; $('#b-weapon').textContent = W.icon;
+    $('#b-weapon').hidden = S.weapons.length < 2;
+    $('#b-attack').textContent = W.ranged ? '🏹' : '⚔';
+    $('#pts').hidden = !(S.points > 0); $('#pts').textContent = S.points;
     // boss bar
     const bb = $('#bossbar');
     if (this.boss && (!this.boss.alive || this.boss.state === 'dead')) this.boss = null;
@@ -72,7 +80,7 @@ export class UI {
     const it = g.nearInteract;
     const ub = $('#b-use');
     ub.hidden = !it; if (it) $('#use-label').textContent = it.label;
-    $('#use-hint').hidden = !it || g.touch; if (it) $('#use-hint').textContent = `E · ${it.label}`;
+    $('#use-hint').hidden = !it || g.touch; if (it) $('#use-hint').textContent = `F · ${it.label}`;
     this.drawMini();
   }
 
@@ -170,7 +178,7 @@ export class UI {
         el.hidden = false; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
       };
       const next = () => { i++; if (i >= lines.length) { el.hidden = true; el.onclick = null; removeEventListener('keydown', key); g.pauseWorld(false); resolve(); } else show(); };
-      const key = e => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'e') { e.preventDefault(); next(); } };
+      const key = e => { if (e.key === ' ' || e.key === 'Enter' || e.key === 'f') { e.preventDefault(); next(); } };
       el.onclick = next; addEventListener('keydown', key);
       show();
     });
@@ -192,9 +200,9 @@ export class UI {
     const cap = g.followerCap(), men = g.followers().length;
     const smith = s.seat || id === g.holdingId();
     const up = [
-      ['sword', 'Sword', 'More damage'], ['armor', 'Armour', '+20 health'], ['shield', 'Shield', '+20 stamina, stronger blocks'], ['boots', 'Riding boots', 'Faster on your feet']
+      ['sword', 'Weapon forging', 'More damage with every weapon'], ['armor', 'Armour', '+20 health'], ['shield', 'Shield', '+20 stamina, stronger blocks'], ['boots', 'Riding boots', 'Faster on your feet']
     ];
-    const cost = k => 40 * (st[k] + 1);
+    const cost = k => g.price(40 * (st[k] + 1));
     const sh = this.panel(`
       <button class="close" aria-label="Close">✕</button>
       <p class="eyebrow">Your banner</p>
@@ -202,14 +210,46 @@ export class UI {
       <p class="sub">Garrison ${t.garrison} · walls ${['none', 'palisade', 'stone'][t.fort]} · ${s.income * 3} gold per tithe</p>
       <div class="grid">
         <button class="tile" data-a="rest"><b>Rest</b><small>Heal to full</small></button>
-        <button class="tile" data-a="recruit" ${S.gold < 30 || men >= cap ? 'disabled' : ''}><b>Recruit a man-at-arms</b><small>30 gold · ${men}/${cap} follow you</small></button>
+        <button class="tile" data-a="recruit" ${S.gold < g.recruitCost() || men >= cap ? 'disabled' : ''}><b>Recruit a man-at-arms</b><small>${g.recruitCost()} gold · ${men}/${cap} follow you</small></button>
         <button class="tile" data-a="reinforce" ${S.gold < 25 ? 'disabled' : ''}><b>Reinforce garrison</b><small>25 gold · +3 defenders</small></button>
         <button class="tile" data-a="fortify" ${S.gold < 60 || t.fort >= 2 ? 'disabled' : ''}><b>Fortify walls</b><small>${t.fort >= 2 ? 'Walls at full strength' : '60 gold · tougher defenders'}</small></button>
       </div>
-      ${smith ? `<p class="eyebrow">Smithy</p><div class="grid">${up.map(([k, n, d]) => `<button class="tile" data-u="${k}" ${st[k] >= 5 || S.gold < cost(k) ? 'disabled' : ''}><b>${n} ${'★'.repeat(st[k])}${'☆'.repeat(5 - st[k])}</b><small>${st[k] >= 5 ? 'Mastered' : `${cost(k)} gold · ${d}`}</small></button>`).join('')}</div>` : '<p class="sub">A smithy stands at your first holding and at every great castle you hold.</p>'}
+      ${smith ? `<p class="eyebrow">Armoury</p><div class="grid">${Object.entries(WEAPONS).filter(([k]) => k !== 'sword').map(([k, w]) => {
+        const own = S.weapons.includes(k), locked = w.rank && S.rank < w.rank, c = g.price(w.cost);
+        return `<button class="tile" data-w="${k}" ${own ? (S.weapon === k ? 'disabled' : '') : (S.gold < c || locked ? 'disabled' : '')}><b>${w.icon} ${w.name}</b><small>${own ? (S.weapon === k ? 'Equipped' : 'Owned · tap to equip') : locked ? 'Sold to Lords and above' : `${c} gold · ${w.note}`}</small></button>`;
+      }).join('')}</div>
+      <p class="eyebrow">Smithy</p><div class="grid">${up.map(([k, n, d]) => `<button class="tile" data-u="${k}" ${st[k] >= 5 || S.gold < cost(k) ? 'disabled' : ''}><b>${n} ${'★'.repeat(st[k])}${'☆'.repeat(5 - st[k])}</b><small>${st[k] >= 5 ? 'Mastered' : `${cost(k)} gold · ${d}`}</small></button>`).join('')}</div>` : '<p class="sub">A smithy stands at your first holding and at every great castle you hold.</p>'}
     `, 'muster');
     sh.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { g.musterAction(id, b.dataset.a); this.openMuster(id); });
-    sh.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { g.upgrade(b.dataset.u, cost(b.dataset.u)); this.openMuster(id); });
+    sh.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { g.upgrade(b.dataset.u, 40 * (st[b.dataset.u] + 1)); this.openMuster(id); });
+    sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const k = b.dataset.w; if (S.weapons.includes(k)) g.equip(k); else g.buyWeapon(k); this.openMuster(id); });
+  }
+
+  openCharacter() {
+    const g = this.game, S = g.S, p = g.player;
+    if (this.modalOpen) this.close();
+    const A = [
+      ['prowess', 'Prowess', '⚔', '+6% damage and quicker strikes per point. A wider parry window.'],
+      ['fortitude', 'Fortitude', '🛡', '+12 health and +8 stamina per point. Faster stamina recovery.'],
+      ['command', 'Command', '⚑', 'Lead more men (+1 per 2 points). Your men hit harder, garrisons grow faster, recruits cost less.'],
+      ['honor', 'Honor', '✦', 'Larger tithes, lower prices, and lands surrender faster when you stand at their banner.']
+    ];
+    const W = WEAPONS[S.weapon];
+    const sh = this.panel(`
+      <button class="close" aria-label="Close">✕</button>
+      <p class="eyebrow">${RANKS[S.rank]} · level ${S.stats.level}</p>
+      <h2>${esc(S.name)}</h2>
+      <p class="sub">${p.max} health · ${p.staminaMax} stamina · ${g.followers().length}/${g.followerCap()} men · wielding the ${W.name}</p>
+      <p class="pts-line">${S.points > 0 ? `<b>${S.points}</b> point${S.points > 1 ? 's' : ''} to spend. You earn 1 each level and 2 each new rank.` : 'You earn 1 point each level and 2 each new rank.'}</p>
+      <div class="attrs">${A.map(([k, n, ic, d]) => `
+        <div class="attr"><span class="ic">${ic}</span><div class="ad"><b>${n} <span class="lv">${S.attr[k]}/10</span></b><small>${d}</small>
+          <span class="dots">${Array.from({ length: 10 }, (_, i) => `<i class="${i < S.attr[k] ? 'on' : ''}"></i>`).join('')}</span></div>
+          <button class="plus" data-k="${k}" ${S.points > 0 && S.attr[k] < 10 ? '' : 'disabled'} aria-label="Raise ${n}">+</button></div>`).join('')}</div>
+      <p class="eyebrow">Weapons</p>
+      <div class="weps">${S.weapons.map((k, i) => `<button class="wep ${S.weapon === k ? 'on' : ''}" data-w="${k}"><span>${WEAPONS[k].icon}</span><small>${i + 1} · ${WEAPONS[k].name}</small></button>`).join('')}</div>
+      <p class="sub small">Buy new weapons and forge better ones at the smithy by your banners.</p>`, 'char');
+    sh.querySelectorAll('.plus').forEach(b => b.onclick = () => { g.spendPoint(b.dataset.k); this.openCharacter(); });
+    sh.querySelectorAll('.wep').forEach(b => b.onclick = () => { g.equip(b.dataset.w); this.openCharacter(); });
   }
 
   openMap() {
@@ -271,7 +311,7 @@ export class UI {
         <button class="btn" data-a="music">Music: ${g.audio.musicOn ? 'on' : 'off'}</button>
         <button class="btn" data-a="title">Save and quit to title</button>
       </div>
-      <div class="controls"><b>Keyboard</b> Move WASD · Attack J / click · Block K / right-click · Roll Space · Sprint Shift · Use E · Map M<br><b>Touch</b> Stick to move · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll</div>
+      <div class="controls"><b>Keyboard</b> Move WASD · Attack J / click · Block K / right-click · Roll Space · Sprint Shift · Use F · Map M · Character C · Weapons 1–5 or R · Turn camera Q/E or middle-drag · Zoom wheel<br><b>Touch</b> Stick to move · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll · weapon button switches · two fingers twist to turn, pinch to zoom</div>
     `);
     sh.querySelector('[data-a="resume"]').onclick = () => this.close();
     sh.querySelector('[data-a="music"]').onclick = e => { g.audio.setMusic(!g.audio.musicOn); e.target.textContent = `Music: ${g.audio.musicOn ? 'on' : 'off'}`; };

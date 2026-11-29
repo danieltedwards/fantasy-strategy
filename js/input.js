@@ -4,6 +4,7 @@ export class Input {
     this.keys = new Set();
     this.state = { mx: 0, mz: 0, attackPressed: false, rollPressed: false, usePressed: false, block: false, sprint: false };
     this.pressed = { attack: false, roll: false, use: false, map: false, pause: false };
+    this.yawAcc = 0; this.zoomAcc = 1; this.touches = new Map(); this.gesture = null;
     this.stick = { x: 0, z: 0, id: null };
     this.touchBlock = false; this.mouseBlock = false;
     this.enabled = true;
@@ -13,7 +14,10 @@ export class Input {
       if (!this.keys.has(k)) {
         if (k === 'j') this.pressed.attack = true;
         if (k === ' ' || k === 'l') this.pressed.roll = true;
-        if (k === 'e' || k === 'enter') this.pressed.use = true;
+        if (k === 'f' || k === 'enter') this.pressed.use = true;
+        if (k === 'c') this.pressed.char = true;
+        if (k === 'r') this.pressed.weaponNext = true;
+        if (k >= '1' && k <= '5') this.pressed.slot = +k - 1;
         if (k === 'm' || k === 'tab') this.pressed.map = true;
         if (k === 'escape' || k === 'p') this.pressed.pause = true;
       }
@@ -28,7 +32,35 @@ export class Input {
     canvas.addEventListener('mousedown', e => {
       if (e.button === 0) this.pressed.attack = true;
       if (e.button === 2) this.mouseBlock = true;
+      if (e.button === 1) { e.preventDefault(); this.midDrag = e.clientX; }
     });
+    addEventListener('mousemove', e => { if (this.midDrag != null) { this.yawAcc -= (e.clientX - this.midDrag) * 0.008; this.midDrag = e.clientX; } });
+    addEventListener('mouseup', e => { if (e.button === 1) this.midDrag = null; });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomAcc *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
+    // two fingers on the world: twist to turn the camera, pinch to zoom. No panning.
+    const info = () => {
+      const [a, b] = [...this.touches.values()];
+      return { ang: Math.atan2(b.y - a.y, b.x - a.x), dist: Math.hypot(b.x - a.x, b.y - a.y) };
+    };
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size === 2) this.gesture = info();
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!this.touches.has(e.pointerId)) return;
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.touches.size === 2 && this.gesture) {
+        const now = info();
+        let da = now.ang - this.gesture.ang;
+        if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2;
+        this.yawAcc += da;
+        if (this.gesture.dist > 10 && now.dist > 10) this.zoomAcc *= this.gesture.dist / now.dist;
+        this.gesture = now;
+      }
+    });
+    const up = e => { this.touches.delete(e.pointerId); this.gesture = this.touches.size === 2 ? info() : null; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     addEventListener('mouseup', e => { if (e.button === 2) this.mouseBlock = false; });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
   }
@@ -58,7 +90,11 @@ export class Input {
     btn('#b-roll', () => { this.pressed.roll = true; });
     btn('#b-block', () => { this.touchBlock = true; }, () => { this.touchBlock = false; });
     btn('#b-use', () => { this.pressed.use = true; });
+    btn('#b-weapon', () => { this.pressed.weaponNext = true; });
   }
+
+  consumeYaw() { const y = this.yawAcc; this.yawAcc = 0; return y; }
+  consumeZoom() { const z = this.zoomAcc; this.zoomAcc = 1; return z; }
 
   // called once per frame
   poll() {
@@ -78,6 +114,10 @@ export class Input {
     s.sprint = on && k.has('shift');
     s.mapPressed = this.pressed.map;
     s.pausePressed = this.pressed.pause;
+    s.charPressed = !!this.pressed.char;
+    s.weaponNext = on && !!this.pressed.weaponNext;
+    s.weaponSlot = on && this.pressed.slot != null ? this.pressed.slot : null;
+    s.turn = (k.has('q') ? -1 : 0) + (k.has('e') ? 1 : 0);
     this.pressed = { attack: false, roll: false, use: false, map: false, pause: false };
   }
 }

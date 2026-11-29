@@ -1,7 +1,7 @@
 // Oathbound — boot, game state, the main loop, camera, saving.
 import * as THREE from 'three';
 import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN } from './terrain.js';
-import { Player, Unit, FX } from './units.js';
+import { Player, Unit, FX, WEAPONS } from './units.js';
 import { Conquest, HOUSES, HOLDING, houseColor } from './conquest.js';
 import { Story, RANKS } from './story.js';
 import { UI } from './ui.js';
@@ -17,10 +17,11 @@ class Game {
     this.canvas = document.getElementById('view');
     this.touch = matchMedia('(pointer: coarse)').matches;
     document.body.classList.toggle('touch', this.touch);
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !this.touch, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.touch ? 1.5 : 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9fc4d6);
     this.scene.fog = new THREE.Fog(0x9fc4d6, 70, 160);
@@ -28,7 +29,7 @@ class Game {
     const hemi = new THREE.HemisphereLight(0xf2ecd8, 0x4a5a3a, 1.15); this.scene.add(hemi);
     this.sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(this.touch ? 1024 : 2048, this.touch ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(2048, 2048);
     const sc = this.sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 160;
     this.sun.shadow.bias = -0.0008;
     this.scene.add(this.sun); this.scene.add(this.sun.target);
@@ -40,6 +41,8 @@ class Game {
     this.fx = new FX(this.scene, this.camera, document.getElementById('ftext'));
     this.units = []; this.arrows = []; this.interacts = [];
     this.time = 0; this.paused = 0; this.shakeT = 0;
+    this.camYaw = 0; this.camZoom = 1; this.camFocus = null;
+    this.raycaster = new THREE.Raycaster(); this.fadeT = 0;
     this.S = null;
     this.conquest = null; this.story = null; this.ui = null;
     addEventListener('resize', () => this.resize()); this.resize();
@@ -52,7 +55,10 @@ class Game {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w < h ? 55 : 42;
+    this.camera.fov = w < h ? 55 : 40;
+    // phones and tablets play sideways
+    this.mustRotate = this.touch && h > w;
+    document.getElementById('rotate').hidden = !this.mustRotate;
     this.camera.updateProjectionMatrix();
   }
 
@@ -61,6 +67,7 @@ class Game {
     return {
       v: 2, name, act: 1, rank: 0, quest: 'start', patron: null, vow: null,
       gold: 20, xp: 0, stats: { level: 1, sword: 0, armor: 0, shield: 0, boots: 0 },
+      attr: { prowess: 0, fortitude: 0, command: 0, honor: 0 }, points: 0, weapon: 'sword', weapons: ['sword'],
       terr: Conquest.initial(), flags: {}, followers: 0, warOn: false, chron: [], kills: 0, renown: 0, playTime: 0, pos: null, bands: []
     };
   }
@@ -74,7 +81,10 @@ class Game {
   static loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
   start(S) {
+    S.attr = S.attr || { prowess: 0, fortitude: 0, command: 0, honor: 0 };
+    S.points = S.points || 0; S.weapon = S.weapon || 'sword'; S.weapons = S.weapons || ['sword'];
     this.S = S;
+    this.lastRank = S.rank;
     this.conquest = new Conquest(this);
     this.story = new Story(this);
     this.ui = new UI(this);
@@ -82,8 +92,8 @@ class Game {
     const start = S.pos || { x: siteById.brackwater.x, z: siteById.brackwater.z + 12 };
     this.player = new Player(this, { x: start.x, z: start.z });
     this.units.push(this.player);
+    this.setPatronLook();
     this.applyStats(true);
-    if (S.patron) this.setPatronLook();
     if (S.act >= 4) { world.crownOpen = true; this.terrainFx.glow.intensity = 4; }
     this.conquest.restoreBands(S.bands);
     for (let i = 0; i < (S.followers || 0); i++) this.addFollower(true);
@@ -110,16 +120,46 @@ class Game {
   playerColor() { return PLAYER_COLOR; }
   holdingId() { return this.S.patron ? HOLDING[this.S.patron] : null; }
   championName(h) { return CHAMPIONS[h] || 'Champion'; }
-  setPatronLook() { this.player.setLook(PLAYER_COLOR); const trim = houseColor(this.S.patron); this.player.mesh.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHex() === 0xd6aa4a) { o.material = o.material.clone(); o.material.color.setHex(trim); } }); }
+  setPatronLook() { this.player.setLook(PLAYER_COLOR, this.S.patron ? houseColor(this.S.patron) : 0xd6aa4a); }
+  equip(w) {
+    if (!this.S.weapons.includes(w)) return;
+    this.S.weapon = w; this.setPatronLook();
+    this.ui.toast(`${WEAPONS[w].icon} ${WEAPONS[w].name}`);
+    this.audio.play('ui');
+  }
+  cycleWeapon(dir = 1) {
+    const list = this.S.weapons, i = list.indexOf(this.S.weapon);
+    this.equip(list[(i + dir + list.length) % list.length]);
+  }
+  buyWeapon(w) {
+    const W = WEAPONS[w], cost = this.price(W.cost);
+    if (this.S.weapons.includes(w) || this.S.gold < cost || (W.rank && this.S.rank < W.rank)) return;
+    this.S.gold -= cost; this.S.weapons.push(w); this.equip(w);
+    this.audio.play('level'); this.save();
+  }
+  attr(k) { return this.S.attr[k] || 0; }
+  price(n) { return Math.round(n * (1 - this.attr('honor') * 0.04)); }
+  recruitCost() { return Math.max(12, 30 - this.attr('command') * 2); }
+  titheMul() { return 1 + this.attr('honor') * 0.08; }
+  captureTime() { return 3 * (1 - this.attr('honor') * 0.06); }
+  spendPoint(k) {
+    const S = this.S;
+    if (S.points <= 0 || S.attr[k] >= 10) return;
+    S.points--; S.attr[k]++;
+    this.applyStats(false);
+    if (k === 'fortitude') this.player.hp = Math.min(this.player.max, this.player.hp + 12);
+    if (k === 'command') this.followers().forEach(f => { f.max = Math.round(50 * (1 + S.attr.command * 0.08)); });
+    this.audio.play('level'); this.save();
+  }
   chron(line) { (this.S.chron = this.S.chron || []).push(line); }
   xpNext() { return 60 + (this.S.stats.level - 1) * 45; }
   followers() { return this.units.filter(u => u.follow && u.alive && u.state !== 'dead' && !u.isEdric); }
-  followerCap() { return 2 + this.S.rank * 2; }
+  followerCap() { return 2 + this.S.rank * 2 + Math.floor(this.attr('command') / 2); }
 
   applyStats(heal) {
     const st = this.S.stats, p = this.player;
-    p.max = 100 + st.armor * 20 + (st.level - 1) * 8;
-    p.staminaMax = 100 + st.shield * 20;
+    p.max = 100 + st.armor * 20 + (st.level - 1) * 8 + this.attr('fortitude') * 12;
+    p.staminaMax = 100 + st.shield * 20 + this.attr('fortitude') * 8;
     if (heal) { p.hp = p.max; p.stamina = p.staminaMax; }
   }
 
@@ -136,7 +176,8 @@ class Game {
       S.xp -= this.xpNext();
       S.stats.level++;
       this.applyStats(true);
-      this.ui.banner(`Level ${S.stats.level}!`);
+      S.points = (S.points || 0) + 1;
+      this.ui.banner(`Level ${S.stats.level}! +1 attribute point`);
       this.audio.play('level');
       this.fx.ring(this.player.x, this.player.z, 4, 0xffd24a);
     }
@@ -145,7 +186,8 @@ class Game {
   addFollower(silent) {
     const p = this.player;
     const n = this.followers().length;
-    const u = new Unit(this, 'follower', { team: 'player', x: p.x - 2 + Math.random() * 4, z: p.z - 2 + Math.random() * 4, color: PLAYER_COLOR, follow: true, slot: n + 1, look: { trim: this.S.patron ? houseColor(this.S.patron) : 0xd6aa4a } });
+    const cm = this.attr('command');
+    const u = new Unit(this, 'follower', { team: 'player', hpMul: 1 + cm * 0.08, cfg: { dmg: 9 * (1 + cm * 0.08) }, x: p.x - 2 + Math.random() * 4, z: p.z - 2 + Math.random() * 4, color: PLAYER_COLOR, follow: true, slot: n + 1, look: { trim: this.S.patron ? houseColor(this.S.patron) : 0xd6aa4a } });
     this.units.push(u);
     if (!silent) { this.ui.toast('A man-at-arms joins you.'); this.audio.play('horn'); }
     return u;
@@ -154,14 +196,16 @@ class Game {
   musterAction(id, a) {
     const S = this.S, t = S.terr[id];
     if (a === 'rest') { this.player.hp = this.player.max; this.player.stamina = this.player.staminaMax; this.followers().forEach(f => f.hp = f.max); if (S.flags.edricDown) { S.flags.edricDown = false; this.story.edric(); this.ui.toast('Ser Edric is back on his feet.'); } this.ui.toast('You rest by your banner.'); }
-    if (a === 'recruit' && S.gold >= 30 && this.followers().length < this.followerCap()) { S.gold -= 30; this.addFollower(); }
-    if (a === 'reinforce' && S.gold >= 25) { S.gold -= 25; t.garrison += 3; const sh = this.conquest.sh[id]; if (sh.live) { this.conquest.despawnGarrison(id); this.conquest.spawnGarrison(id); } this.ui.toast(`${siteById[id].name}: garrison ${t.garrison}`); }
+    const rc = this.recruitCost();
+    if (a === 'recruit' && S.gold >= rc && this.followers().length < this.followerCap()) { S.gold -= rc; this.addFollower(); }
+    if (a === 'reinforce' && S.gold >= 25) { S.gold -= 25; t.garrison += 3 + Math.floor(this.attr('command') / 3); const sh = this.conquest.sh[id]; if (sh.live) { this.conquest.despawnGarrison(id); this.conquest.spawnGarrison(id); } this.ui.toast(`${siteById[id].name}: garrison ${t.garrison}`); }
     if (a === 'fortify' && S.gold >= 60 && t.fort < 2) { S.gold -= 60; t.fort++; this.ui.toast(`${siteById[id].name}'s walls are stronger.`); }
     this.audio.play('coin');
     this.save();
   }
   upgrade(k, cost) {
     const S = this.S;
+    cost = this.price(cost);
     if (S.gold < cost || S.stats[k] >= 5) return;
     S.gold -= cost; S.stats[k]++;
     this.applyStats(false);
@@ -237,14 +281,13 @@ class Game {
   }
 
   // projectiles
-  shootArrow(from, target) {
-    const lead = 0.25;
-    const tx = target.x + (target.x - (target.px ?? target.x)) * 0, tz = target.z;
-    const a = Math.atan2(tx - from.x, tz - from.z);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.1), new THREE.MeshBasicMaterial({ color: 0x3a2a1a }));
+  shootArrow(from, target, o = {}) {
+    const a = target ? Math.atan2(target.x - from.x, target.z - from.z) : (o.dir ?? from.face);
+    const sp = o.speed || 20;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.2), new THREE.MeshBasicMaterial({ color: from.isPlayer ? 0xf0d890 : 0x3a2a1a }));
     m.position.set(from.x, heightAt(from.x, from.z) + 1.6, from.z); m.rotation.y = a;
     this.scene.add(m);
-    this.arrows.push({ m, x: from.x, z: from.z, vx: Math.sin(a) * 20, vz: Math.cos(a) * 20, life: 1.2, from, dmg: from.cfg.dmg });
+    this.arrows.push({ m, x: from.x, z: from.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: o.life || 1.2, from, dmg: o.dmg || from.cfg.dmg });
     this.audio.play('arrow');
   }
   updateArrows(dt) {
@@ -291,9 +334,19 @@ class Game {
     const inp = this.input.state;
     if (this.S && this.player) {
       if (inp.mapPressed) this.ui.openMap();
+      if (inp.charPressed) this.ui.openCharacter();
+      if (inp.weaponNext && !this.ui.modalOpen) this.cycleWeapon(1);
+      if (inp.weaponSlot != null && this.S.weapons[inp.weaponSlot]) this.equip(this.S.weapons[inp.weaponSlot]);
       if (inp.pausePressed) this.ui.modalOpen ? this.ui.close() : this.ui.openPause();
     }
-    if (this.paused === 0 && this.S && this.player) {
+    // camera: twist and pinch (touch), wheel and Q/E (desktop)
+    this.camYaw += this.input.consumeYaw() + inp.turn * dt * 2;
+    this.camZoom = Math.min(1.9, Math.max(0.45, this.camZoom * this.input.consumeZoom()));
+    if (this.S && this.player && this.S.rank !== this.lastRank) {
+      if (this.S.rank > this.lastRank) { this.S.points = (this.S.points || 0) + 2; this.ui.toast('New rank: +2 attribute points'); }
+      this.lastRank = this.S.rank;
+    }
+    if (this.paused === 0 && this.S && this.player && !this.mustRotate) {
       this.time += dt;
       this.S.playTime = (this.S.playTime || 0) + dt;
       const p = this.player;
@@ -353,21 +406,54 @@ class Game {
       this.scene.fog.near = 260; this.scene.fog.far = 520; cam.far = 700; cam.updateProjectionMatrix();
       return;
     }
-    if (this.scene.fog.near !== 70) { this.scene.fog.near = 70; this.scene.fog.far = 160; cam.far = 400; cam.updateProjectionMatrix(); }
     const p = this.player;
-    const portrait = innerWidth < innerHeight;
-    const dist = portrait ? 1.25 : 1;
+    const z = this.camZoom * (innerWidth < innerHeight ? 1.25 : 1);
+    if (this.scene.fog.near !== Math.round(70 * z)) { this.scene.fog.near = Math.round(70 * z); this.scene.fog.far = Math.round(165 * z); cam.far = 420; cam.updateProjectionMatrix(); }
     const y = heightAt(p.x, p.z);
-    const tx = p.x, ty = y + 22 * dist, tz = p.z + 16 * dist;
-    const k = this.snapCamera ? 1 : Math.min(1, dt * 6);
+    if (!this.camFocus || this.snapCamera) this.camFocus = new THREE.Vector3(p.x, y, p.z);
     this.snapCamera = false;
-    cam.position.x += (tx - cam.position.x) * k;
-    cam.position.y += (ty - cam.position.y) * k;
-    cam.position.z += (tz - cam.position.z) * k;
+    const k = Math.min(1, dt * 7);
+    this.camFocus.x += (p.x - this.camFocus.x) * k; this.camFocus.y += (y - this.camFocus.y) * k; this.camFocus.z += (p.z - this.camFocus.z) * k;
+    const f = this.camFocus, yaw = this.camYaw;
+    // closer in = a lower, more over-the-shoulder angle
+    const height = 22 * z * (0.75 + 0.25 * z), back = 16 * z;
+    cam.position.set(f.x + Math.sin(yaw) * back, f.y + height, f.z + Math.cos(yaw) * back);
     if (this.shakeT > 0) { this.shakeT -= dt; const s = this.shakeT * 1.4; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; }
-    cam.lookAt(cam.position.x, cam.position.y - 22 * dist, cam.position.z - 16 * dist + 1.5);
+    cam.lookAt(f.x, f.y + 1.4, f.z);
     this.sun.position.set(p.x + 30, y + 60, p.z + 20);
     this.sun.target.position.set(p.x, y, p.z);
+    this.fadeBuildings(dt);
+  }
+
+  // Buildings between the camera and the knight turn see-through, and so do
+  // the walls of any stronghold you are fighting inside.
+  fadeBuildings(dt) {
+    if (!this.conquest) return;
+    const p = this.player, cam = this.camera;
+    this.fadeT -= dt;
+    const doRay = this.fadeT <= 0;
+    if (doRay) this.fadeT = 0.08;
+    const head = new THREE.Vector3(p.x, heightAt(p.x, p.z) + 1.6, p.z);
+    for (const sh of Object.values(this.conquest.sh)) {
+      const s = sh.site;
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d > 50) { if (sh.fade !== 1 && sh.fade !== undefined) this.setFade(sh, 1); continue; }
+      if (doRay) {
+        let hide = d < (s.seat ? 15 : 12);
+        if (!hide) {
+          const dir = head.clone().sub(cam.position); const len = dir.length(); dir.normalize();
+          this.raycaster.set(cam.position, dir); this.raycaster.far = len - 0.5;
+          hide = this.raycaster.intersectObjects(sh.solid, false).length > 0;
+        }
+        sh.fadeGoal = hide ? 0.22 : 1;
+      }
+      const cur = sh.fade ?? 1, goal = sh.fadeGoal ?? 1;
+      if (Math.abs(cur - goal) > 0.01) this.setFade(sh, cur + (goal - cur) * Math.min(1, dt * 8));
+    }
+  }
+  setFade(sh, v) {
+    sh.fade = v;
+    for (const m of sh.mats) { m.opacity = v; m.transparent = v < 0.99; m.depthWrite = v >= 0.99; }
   }
 }
 
@@ -399,4 +485,10 @@ function freshFor(name) {
   if (jump === 'act4') { S.act = 4; S.rank = 3; S.quest = 'wyrm'; S.stats.level = 14; S.stats.sword = 5; S.stats.armor = 5; S.stats.shield = 4; S.pos = { x: CROWN.x, z: CROWN.z + 60 }; }
   return S;
 }
-ui0.title(!!save, name => { game.audio.init(); game.start(freshFor(name)); }, () => { game.audio.init(); game.start(save); });
+function goLandscape() {
+  if (!game.touch) return;
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  try { const r = req && req.call(el); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) { /* not supported */ }
+}
+ui0.title(!!save, name => { goLandscape(); game.audio.init(); game.start(freshFor(name)); }, () => { goLandscape(); game.audio.init(); game.start(save); });

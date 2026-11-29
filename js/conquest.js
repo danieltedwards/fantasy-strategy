@@ -38,7 +38,15 @@ export class Conquest {
       built.group.position.set(s.x, heightAt(s.x, s.z), s.z);
       built.group.rotation.y = Math.atan2(-s.x, -s.z); // gates face the island's heart
       game.scene.add(built.group);
-      this.sh[s.id] = { ...built, site: s, capture: 0 };
+      // give each stronghold its own materials so it can turn see-through
+      const solid = [], mats = [];
+      built.group.traverse(o => {
+        if (!o.isMesh || o === built.ring || o === built.prog) return;
+        let q = o, inFlag = false; while (q) { if (q === built.flag) { inFlag = true; break; } q = q.parent; }
+        if (inFlag) return;
+        o.material = o.material.clone(); mats.push(o.material); solid.push(o);
+      });
+      this.sh[s.id] = { ...built, site: s, capture: 0, solid, mats };
     }
   }
 
@@ -117,7 +125,7 @@ export class Conquest {
       const boss = new Unit(g, t.champion ? 'champion' : 'captain', { team, x: s.x, z: s.z - 2, color, home: { x: s.x, z: s.z, r: 7 }, terr: id, name: t.champion ? g.championName(t.owner) : 'Captain' });
       boss.isLeader = true;
       g.units.push(boss); sh.live.push(boss);
-      if (t.champion) g.ui.bossBar(boss);
+      if (t.champion && this.hostileHouses('player', t.owner)) g.ui.bossBar(boss);
     }
   }
 
@@ -149,10 +157,11 @@ export class Conquest {
     const s = sh.site;
     const blockers = g.units.some(u => u.alive && u.state !== 'dead' && u.team !== 'player' && g.hostile(g.player, u) && Math.hypot(u.x - s.x, u.z - s.z) < 14);
     if (dPlayer < CAPTURE_R && !blockers && g.player.state !== 'dead') {
+      const T = g.captureTime();
       sh.capture += dt;
       sh.prog.visible = true;
-      setProgress(sh.prog, sh.capture / CAPTURE_TIME);
-      if (sh.capture >= CAPTURE_TIME) this.capture(id, 'player');
+      setProgress(sh.prog, sh.capture / T);
+      if (sh.capture >= T) this.capture(id, 'player');
     } else if (sh.capture > 0) {
       sh.capture = Math.max(0, sh.capture - dt * 2);
       setProgress(sh.prog, sh.capture / CAPTURE_TIME);
@@ -179,7 +188,7 @@ export class Conquest {
     const g = this.game;
     const mine = this.owned('player');
     if (!mine.length) return;
-    const gold = mine.reduce((sum, id) => sum + siteById[id].income * 3, 0);
+    const gold = Math.round(mine.reduce((sum, id) => sum + siteById[id].income * 3, 0) * g.titheMul());
     g.addGold(gold, 'Taxes from your lands');
     // your garrisons slowly grow
     for (const id of mine) { const t = this.T[id]; if (t.garrison < 4 + t.fort * 2 && !this.sh[id].live) t.garrison++; }
