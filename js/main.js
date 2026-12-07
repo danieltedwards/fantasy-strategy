@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN } from './terrain.js';
 import { Player, Unit, FX, WEAPONS } from './units.js';
+import { makeEnvironment } from './rig.js';
 import { Conquest, HOUSES, HOLDING, houseColor } from './conquest.js';
 import { Story, RANKS } from './story.js';
 import { UI } from './ui.js';
@@ -12,6 +13,23 @@ import { Audio } from './audio.js';
 const SAVE_KEY = 'oathbound.v2';
 const PLAYER_COLOR = 0x2446a6;
 const CHAMPIONS = { halloran: 'Ser Lyle of the Bell', thorne: 'Ser Hask the Wall', corvane: 'Ser Odo Reedwater', merrow: 'Ser Gaspard Salt', ostry: 'The Ash Warden', dunmore: 'Ser Pell Ironside' };
+
+// an arrow: ash shaft, steel head, goose fletching (shared geometry)
+let ARROW = null;
+function makeArrow(mine) {
+  if (!ARROW) {
+    const shaft = new THREE.CylinderGeometry(0.025, 0.025, 1.1, 6).rotateX(Math.PI / 2);
+    const head = new THREE.ConeGeometry(0.06, 0.2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.64);
+    const fl = new THREE.PlaneGeometry(0.14, 0.24); 
+    ARROW = { shaft, head, fl, wood: new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.7 }), steel: new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.8, roughness: 0.3 }),
+      featherP: new THREE.MeshStandardMaterial({ color: 0xf0e8d0, side: THREE.DoubleSide }), featherE: new THREE.MeshStandardMaterial({ color: 0x3a2a1a, side: THREE.DoubleSide }) };
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(ARROW.shaft, ARROW.wood), new THREE.Mesh(ARROW.head, ARROW.steel));
+  [0, Math.PI / 2].forEach(r => { const f = new THREE.Mesh(ARROW.fl, mine ? ARROW.featherP : ARROW.featherE); f.position.z = -0.48; f.rotation.set(0, Math.PI / 2, r); g.add(f); });
+  g.scale.setScalar(1.15);
+  return g;
+}
 
 class Game {
   constructor() {
@@ -26,6 +44,7 @@ class Game {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9fc4d6);
     this.scene.fog = new THREE.Fog(0x9fc4d6, 70, 160);
+    this.scene.environment = makeEnvironment(this.renderer);   // what the knights' steel reflects
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 400);
     const hemi = new THREE.HemisphereLight(0xf2ecd8, 0x4a5a3a, 1.15); this.scene.add(hemi); this.hemi = hemi;
     this.sun = new THREE.DirectionalLight(0xfff0d0, 1.6);
@@ -299,7 +318,7 @@ class Game {
   shootArrow(from, target, o = {}) {
     const a = target ? Math.atan2(target.x - from.x, target.z - from.z) : (o.dir ?? from.face);
     const sp = o.speed || 20;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.2), new THREE.MeshBasicMaterial({ color: from.isPlayer ? 0xf0d890 : 0x3a2a1a }));
+    const m = makeArrow(from.isPlayer);
     m.position.set(from.x, heightAt(from.x, from.z) + 1.6, from.z); m.rotation.y = a;
     this.scene.add(m);
     this.arrows.push({ m, x: from.x, z: from.z, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, life: o.life || 1.2, from, dmg: o.dmg || from.cfg.dmg });
@@ -315,7 +334,7 @@ class Game {
         if (!u.alive || u.state === 'dead' || !this.hostile(ar.from, u)) continue;
         if (Math.hypot(u.x - ar.x, u.z - ar.z) < 0.9 * (u.cfg.scale || 1)) { u.hurt(ar.dmg, ar.from); hit = true; break; }
       }
-      if (hit || ar.life <= 0) { this.scene.remove(ar.m); ar.m.geometry.dispose(); this.arrows.splice(i, 1); }
+      if (hit || ar.life <= 0) { this.scene.remove(ar.m); this.arrows.splice(i, 1); }
     }
   }
 

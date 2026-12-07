@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { LAIRS, MILLS, heightAt, addCollider, siteById, CROWN, CROWN_R, walkable } from './terrain.js';
 import { makeStandingStones, makeMushrooms, makeCrystals, makeTrollCave, makeChest, makeWindmill, makeField, makeDragonBones, makeMageSpire } from './models.js';
 import { Unit } from './units.js';
+import { setCharacterLight } from './rig.js';
 
 const LAIR_NAME = { troll: 'Troll Cave', spider: 'Spider Hollow', barrow: 'Haunted Barrow', crystal: 'Crystal Ruins' };
 const SPAWN_R = 60, DESPAWN_R = 90, RESPAWN = 420;
@@ -172,6 +173,7 @@ export class World {
     g.sun.color.setHex(night > 0.5 ? 0x9ab4ff : 0xfff0d0).lerp(new THREE.Color(0xffb080), dusk * 0.6);
     g.hemi.intensity = 1.15 * (1 - night) + 0.9 * night;
     g.hemi.color.setHex(0xf2ecd8).lerp(new THREE.Color(0x9aaee0), night);
+    setCharacterLight(1 - night * 0.75);
     return night;
   }
   isNight() { return Math.sin(this.dayT * Math.PI * 2) < -0.15; }

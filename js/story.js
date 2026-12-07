@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { siteById, heightAt, walkable, world, CROWN } from './terrain.js';
 import { Unit } from './units.js';
-import { makeFigure, makeCarriage, makeArenaFence, makeWyrm, makeChain, mat } from './models.js';
+import { makeCarriage, makeArenaFence, makeWyrm, makeChain, mat } from './models.js';
 import { HOLDING, TARGET, HOUSES } from './conquest.js';
 
 export const RANKS = ['Squire', 'Knight', 'Lord', 'Warlord', 'King'];

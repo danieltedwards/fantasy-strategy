@@ -13,98 +13,6 @@ const shadow = m => { m.traverse(o => { if (o.isMesh) o.castShadow = true; }); r
 
 const SKIN = 0xd9a77c, STEEL = 0xa9b0b8, DARK = 0x3a3330, LEATHER = 0x6b4a2b;
 
-// A humanoid rig. Named parts are animated by units.js:
-// body, head, armR (weapon arm, pivots at shoulder), armL (shield arm), legL, legR, weapon.
-// opts: { color, trim, helm, shield, weapon: 'sword'|'axe'|'spear'|'bow'|'staff', scale, cape, plume, skirt }
-export function makeFigure(opts = {}) {
-  const color = opts.color ?? 0x2446a6, trim = opts.trim ?? 0xd6aa4a;
-  const root = new THREE.Group();
-  const rig = new THREE.Group(); root.add(rig); root.userData.rig = rig;
-
-  const legL = new THREE.Group(), legR = new THREE.Group();
-  [legL, legR].forEach((g, i) => {
-    const l = box(0.28, 0.8, 0.3, opts.skirt ? color : DARK); l.position.y = -0.4; g.add(l);
-    const b = box(0.32, 0.2, 0.44, LEATHER); b.position.set(0, -0.76, 0.06); g.add(b);
-    if (opts.helm !== false) { const knee = box(0.3, 0.14, 0.1, STEEL); knee.position.set(0, -0.36, 0.16); g.add(knee); }
-    g.position.set(i ? 0.18 : -0.18, 0.85, 0);
-    rig.add(g);
-  });
-  const body = new THREE.Group(); body.position.y = 0.85; rig.add(body);
-  const torso = box(0.72, 0.85, 0.42, color); torso.position.y = 0.45; body.add(torso);
-  const belt = box(0.74, 0.12, 0.44, LEATHER); belt.position.y = 0.1; body.add(belt);
-  const buckle = box(0.14, 0.12, 0.05, trim); buckle.position.set(0, 0.1, 0.23); body.add(buckle);
-  const collar = cyl(0.3, 0.36, 0.14, opts.helm === false ? color : STEEL, 8); collar.position.y = 0.92; body.add(collar);
-  if (opts.helm !== false) [-1, 1].forEach(sx => { const pd = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(STEEL)); pd.position.set(sx * 0.42, 0.78, 0); pd.scale.set(1, 0.8, 1.1); body.add(pd); });
-  const stripe = box(0.16, 0.86, 0.44, trim); stripe.position.y = 0.45; body.add(stripe);
-  if (opts.skirt) { const sk = cyl(0.3, 0.55, 0.7, color, 7); sk.position.y = -0.25; body.add(sk); }
-
-  const head = new THREE.Group(); head.position.y = 1.08; body.add(head);
-  if (opts.helm === false) {
-    const face = box(0.42, 0.44, 0.42, opts.skin ?? SKIN); face.position.y = 0.2; head.add(face);
-    const hair = box(0.46, 0.18, 0.46, opts.hair ?? 0x4a3020); hair.position.y = 0.42; head.add(hair);
-    if (opts.hood) { const hd = box(0.52, 0.5, 0.5, opts.hood); hd.position.set(0, 0.26, -0.04); head.add(hd); const f = box(0.36, 0.3, 0.1, SKIN); f.position.set(0, 0.18, 0.22); head.add(f); }
-  } else {
-    const helm = cyl(0.24, 0.27, 0.5, opts.helmColor ?? STEEL, 10); helm.position.y = 0.22; head.add(helm);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(opts.helmColor ?? STEEL)); dome.position.y = 0.46; head.add(dome);
-    const visor = box(0.3, 0.05, 0.06, DARK); visor.position.set(0, 0.28, 0.25); head.add(visor);
-    const breath = box(0.04, 0.16, 0.05, DARK); breath.position.set(0, 0.14, 0.26); head.add(breath);
-    const ridge = box(0.05, 0.08, 0.5, trim); ridge.position.set(0, 0.68, 0); head.add(ridge);
-    if (opts.plume) { const p = box(0.08, 0.32, 0.4, opts.plume); p.position.set(0, 0.6, -0.04); head.add(p); }
-  }
-  if (opts.crown) { const cr = cyl(0.27, 0.27, 0.12, 0xe0b84a, 7); cr.position.y = 0.5; head.add(cr); }
-
-  const armR = new THREE.Group(); armR.position.set(0.48, 0.78, 0); body.add(armR);
-  const ar = box(0.22, 0.7, 0.24, color); ar.position.y = -0.3; armR.add(ar);
-  const hand = box(0.24, 0.22, 0.24, opts.helm === false ? SKIN : STEEL); hand.position.y = -0.7; armR.add(hand);
-  const cuff = box(0.26, 0.1, 0.26, opts.helm === false ? LEATHER : STEEL); cuff.position.y = -0.56; armR.add(cuff);
-  const weapon = new THREE.Group(); weapon.position.set(0, -0.72, 0.05); armR.add(weapon);
-  const w = opts.weapon ?? 'sword';
-  if (w === 'sword') {
-    const blade = box(0.1, 0.05, 1.25, 0xc8d0d8); blade.position.z = 0.76; weapon.add(blade);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 4), mat(0xc8d0d8)); tip.rotation.x = Math.PI / 2; tip.position.z = 1.48; weapon.add(tip);
-    const fuller = box(0.03, 0.06, 1.0, 0x8a929a); fuller.position.z = 0.7; weapon.add(fuller);
-    const guard = box(0.46, 0.08, 0.08, trim); guard.position.z = 0.12; weapon.add(guard);
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), mat(trim)); pommel.position.z = -0.12; weapon.add(pommel);
-  } else if (w === 'greatsword') {
-    const blade = box(0.14, 0.1, 2.1, STEEL); blade.position.z = 1.2; weapon.add(blade);
-    const guard = box(0.6, 0.1, 0.1, trim); guard.position.z = 0.16; weapon.add(guard);
-  } else if (w === 'club') {
-    const haft = box(0.12, 0.12, 1.1, LEATHER); haft.position.z = 0.5; weapon.add(haft);
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34, 0), mat(0x6a5a48)); head.position.z = 1.15; head.scale.set(1, 1, 1.4); weapon.add(head);
-  } else if (w === 'axe') {
-    const haft = box(0.07, 0.07, 1.2, LEATHER); haft.position.z = 0.55; weapon.add(haft);
-    const headA = box(0.08, 0.45, 0.32, STEEL); headA.position.set(0, 0.12, 1.05); weapon.add(headA);
-  } else if (w === 'spear') {
-    const haft = box(0.07, 0.07, 2.4, LEATHER); haft.position.z = 0.8; weapon.add(haft);
-    const tip = box(0.1, 0.1, 0.4, STEEL); tip.position.z = 2.1; weapon.add(tip);
-  } else if (w === 'bow') {
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 4, 10, Math.PI), mat(LEATHER)); bow.rotation.set(0, Math.PI / 2, Math.PI / 2); bow.position.z = 0.2; weapon.add(bow);
-  } else if (w === 'staff') {
-    const st = box(0.08, 0.08, 1.8, 0x5a4a6a); st.position.z = 0.5; weapon.add(st);
-    const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), mat(0xff6a2a, { emissive: 0xff3a00 })); orb.position.z = 1.45; weapon.add(orb);
-  }
-  weapon.rotation.x = -Math.PI / 2 + 0.3;
-
-  const armL = new THREE.Group(); armL.position.set(-0.48, 0.78, 0); body.add(armL);
-  const al = box(0.22, 0.7, 0.24, color); al.position.y = -0.3; armL.add(al);
-  if (opts.shield !== false) {
-    // a heater shield: flat top, pointed bottom, rimmed, with the house colour quartered over trim
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.36, 0.42); shape.lineTo(0.36, 0.42); shape.lineTo(0.36, 0.02); shape.quadraticCurveTo(0.3, -0.36, 0, -0.52); shape.quadraticCurveTo(-0.3, -0.36, -0.36, 0.02); shape.closePath();
-    const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.02, bevelSegments: 1 });
-    const sh = new THREE.Mesh(sg, mat(opts.shieldColor ?? trim)); sh.position.set(-0.1, -0.42, 0.18); armL.add(sh);
-    const band = box(0.12, 0.86, 0.04, color); band.position.set(-0.1, -0.47, 0.3); armL.add(band);
-    const band2 = box(0.66, 0.12, 0.04, color); band2.position.set(-0.1, -0.3, 0.3); armL.add(band2);
-    armL.userData.shield = sh;
-  }
-  if (opts.cape) {
-    const cape = box(0.66, 1.1, 0.06, opts.cape); cape.position.set(0, 0.25, -0.26); body.add(cape); body.userData.cape = cape;
-  }
-  root.userData.parts = { body, head, armR, armL, legL, legR, weapon };
-  rig.scale.setScalar(opts.scale ?? 1);
-  return shadow(root);
-}
-
 // Banner on a pole. The cloth is a separate mesh so its colour can change.
 export function makeFlag(color = 0xaaaaaa, height = 7) {
   const g = new THREE.Group();
@@ -279,32 +187,43 @@ export function makeChain() {
 // ---------------------------------------------------------------- fantasy
 const glow = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o });
 
-// A ghostly knight: pale, see-through, glowing eyes.
-export function ghostify(fig) {
-  const ghost = new THREE.MeshLambertMaterial({ color: 0x9fd8e8, emissive: 0x2a6a7a, transparent: true, opacity: 0.55, depthWrite: false });
-  fig.traverse(o => { if (o.isMesh) { o.material = ghost; o.castShadow = false; } });
-  const eyes = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, 0.04), glow(0x8affff));
-  eyes.position.set(0, 0.28, 0.27); fig.userData.parts.head.add(eyes);
-  return fig;
-}
-
-// Giant spider. Provides the same named parts a figure has so the animator works.
+// Giant spider: a glossy, bristled body on eight jointed legs (hip, knee,
+// shin and claw). Same named parts as a figure, plus legs for the gait.
 export function makeSpider(scale = 1) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
-  const body = new THREE.Group(); body.position.y = 0.8; rig.add(body);
-  const abd = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), mat(0x2a2226)); abd.position.set(0, 0.25, -0.75); abd.scale.set(1, 0.8, 1.2); body.add(abd);
-  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), glow(0xc04af0)); mark.position.set(0, 0.78, -0.8); mark.scale.set(1, 0.3, 1.4); body.add(mark);
-  const thx = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 6), mat(0x3a2e30)); thx.position.set(0, 0.1, 0.2); body.add(thx);
-  const head = new THREE.Group(); head.position.set(0, 0.1, 0.62); body.add(head);
-  [[-0.14, 0.12], [0.14, 0.12], [-0.08, 0.22], [0.08, 0.22]].forEach(([x, y]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.06, 5, 4), glow(0xff3a3a)); e.position.set(x, y, 0.08); head.add(e); });
-  [-1, 1].forEach(sx => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 4), mat(0xd8cbb0)); f.position.set(sx * 0.1, -0.12, 0.12); f.rotation.x = Math.PI; head.add(f); });
+  const chitin = new THREE.MeshStandardMaterial({ color: 0x2a2226, roughness: 0.35, metalness: 0.1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x18121a, roughness: 0.5 });
+  const hair = new THREE.MeshStandardMaterial({ color: 0x4a3a34, roughness: 0.9 });
+  const body = new THREE.Group(); body.position.y = 0.75; rig.add(body);
+  const abd = new THREE.Mesh(new THREE.SphereGeometry(0.72, 20, 14), chitin); abd.position.set(0, 0.28, -0.82); abd.scale.set(1, 0.85, 1.25); body.add(abd);
+  // a glowing hourglass mark and banded stripes on the abdomen
+  const mark = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), glow(0xc04af0)); mark.position.set(0, 0.86, -0.82); mark.scale.set(1, 0.25, 1.8); body.add(mark);
+  for (let i = 0; i < 3; i++) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.62 - i * 0.12, 0.035, 6, 24), hair); band.position.set(0, 0.28, -0.62 - i * 0.34); band.scale.set(1, 0.85, 1); body.add(band); }
+  const thx = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12), chitin); thx.position.set(0, 0.1, 0.15); thx.scale.set(1, 0.75, 1.15); body.add(thx);
+  const head = new THREE.Group(); head.position.set(0, 0.12, 0.6); body.add(head);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), chitin); hd.scale.set(1, 0.8, 1); head.add(hd);
+  [[-0.1, 0.1, 0.17, 0.05], [0.1, 0.1, 0.17, 0.05], [-0.05, 0.16, 0.18, 0.035], [0.05, 0.16, 0.18, 0.035], [-0.16, 0.06, 0.12, 0.03], [0.16, 0.06, 0.12, 0.03]].forEach(([x, y, z, r]) => { const e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), glow(0xff3a3a)); e.position.set(x, y, z); head.add(e); });
+  [-1, 1].forEach(sx => {
+    const f = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.28, 8), new THREE.MeshStandardMaterial({ color: 0xd8cbb0, roughness: 0.4 }));
+    f.position.set(sx * 0.08, -0.16, 0.16); f.rotation.set(Math.PI - 0.3, 0, sx * 0.2); head.add(f);
+    const palp = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.16, 3, 6), dark); palp.position.set(sx * 0.17, -0.06, 0.2); palp.rotation.x = 1.2; head.add(palp);
+  });
   const legs = [];
+  const seg = (r1, r2, len, m) => { const g = new THREE.CylinderGeometry(r2, r1, len, 8); g.translate(0, len / 2, 0); g.rotateZ(-Math.PI / 2); return new THREE.Mesh(g, m); }; // along +X
   for (let i = 0; i < 8; i++) {
     const side = i < 4 ? -1 : 1, k = i % 4;
-    const leg = new THREE.Group(); leg.position.set(side * 0.35, 0.05, 0.45 - k * 0.3);
-    const up = box(0.08, 0.08, 0.9, 0x2a2226); up.position.set(side * 0.4, 0.25, 0); up.rotation.set(0, side * (Math.PI / 2 + (k - 1.5) * 0.35), side * 0.6); leg.add(up);
-    const lo = box(0.06, 0.9, 0.06, 0x1a1416); lo.position.set(side * 0.82, -0.2, (1.5 - k) * 0.12); lo.rotation.z = side * 0.3; leg.add(lo);
-    body.add(leg); legs.push(leg);
+    const hip = new THREE.Group(); hip.position.set(side * 0.3, 0.05, 0.38 - k * 0.22);
+    hip.rotation.y = side < 0 ? Math.PI + (k - 1.5) * 0.42 : -(k - 1.5) * 0.42;   // fan out from the body
+    const femurJ = new THREE.Group(); femurJ.rotation.z = 0.75; hip.add(femurJ);
+    const femur = seg(0.07, 0.055, 0.75, chitin); femurJ.add(femur);
+    femurJ.add(new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), chitin));
+    const knee = new THREE.Group(); knee.position.x = 0.75; knee.rotation.z = -1.95; femurJ.add(knee);
+    knee.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), dark));
+    const tibia = seg(0.055, 0.03, 0.95, dark); knee.add(tibia);
+    for (let h = 0; h < 4; h++) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.09, 4), hair); sp.position.set(0.15 + h * 0.18, 0.04, 0); sp.rotation.z = -0.5; knee.add(sp); }
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.14, 6), dark); claw.position.x = 1.0; claw.rotation.z = -Math.PI / 2; knee.add(claw);
+    hip.userData = { femurJ, knee, side, base: hip.rotation.y };
+    body.add(hip); legs.push(hip);
   }
   const dummy = () => { const g = new THREE.Group(); body.add(g); return g; };
   root.userData.rig = rig;

@@ -6,3 +6,5 @@
 - Deployed by GitHub Pages from the repo root. Bump `VERSION` in `sw.js` whenever files change, and keep its `CORE` list in sync with the files.
 - Test with Playwright against `python3 -m http.server`. `?jump=act2|act3|act4&patron=halloran|thorne|corvane` starts mid-game, and `window.OATH` exposes the game (`OATH.S` is the save state, `OATH.story`, `OATH.conquest`).
 - All models are code-built and all audio is synthesised. Original content only.
+- Characters: `js/rig.js` builds one skinned mesh per look (cached by look) on a fixed skeleton; `js/anim.js` holds poses and clips as channels (hand targets in chest space, blade direction, feet on the ground) that the rig solves with IK. Tune moves in `dev/preview.html` (window.add / step / camAt) before trying them in the game.
+

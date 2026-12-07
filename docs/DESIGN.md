@@ -12,7 +12,8 @@
 5. **Defend:** rival houses march war bands on weak neighbours, including yours. Intercept them, or trust your walls.
 
 ## Combat
-- **Knight:** a 3-hit combo (the third hit is heavy, wide and staggers), block (cuts damage to 20%, drains stamina; blocking just before a hit parries and staggers the attacker), dodge roll (invulnerable), sprint. Stamina gates everything.
+- **Knight:** a 4-hit sword chain (forehand, backhand, sweeping step, leaping slam; each weapon has its own chain), block (cuts damage to 20%, drains stamina; blocking as the enemy's blade glints parries, staggers the attacker and opens a riposte worth triple damage), dash strike (attack while sprinting or out of a roll), charged spin and the three-turn Tempest, dodge roll (invulnerable), sprint. Stamina gates everything.
+- **Bodies:** every fighter is a skinned, jointed figure. Moves are hand paths and foot placements solved with IK, blended through springs, so weight shifts and follow-through come for free. Enemies coil and hang at the top of their swing: that pause is the tell.
 - **Enemies telegraph** with a red disc under them. A large disc means an area slam.
 - **Roster:** bandit (fast), soldier (shield, blocks), spearman (reach), archer (keeps distance, arrows can be blocked or rolled), captain (slam), champion (castle bosses: greatsword, combos, enrage at half health), wyrmlings, and the Hollow Wyrm (lunge then stuck, fire breath, fire rain, summons).
 - **Followers:** men-at-arms follow in formation and join any fight near you.
