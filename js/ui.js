@@ -394,12 +394,14 @@ export class UI {
       <div class="col">
         <button class="btn primary" data-a="resume">Resume</button>
         <button class="btn" data-a="music">Music: ${g.audio.musicOn ? 'on' : 'off'}</button>
+        <button class="btn" data-a="cam">Camera: ${g.camMode === 'near' ? 'close (behind the shoulder)' : 'high (overhead)'}</button>
         <button class="btn" data-a="title">Save and quit to title</button>
       </div>
-      <div class="controls"><b>Keyboard</b> Move WASD · Attack J / click · Block K / right-click · Roll Space · Sprint Shift · Use F · Map M · Character C · Weapons 1–5 or R · Turn camera Q/E or middle-drag · Zoom wheel<br><b>Touch</b> Stick to move · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll · weapon button switches · two fingers twist to turn, pinch to zoom</div>
+      <div class="controls"><b>Keyboard</b> Move WASD · Attack J / click · Block K / right-click · Roll Space · Sprint Shift · Use F · Map M · Character C · Weapons 1–5 or R · Turn camera Q/E or middle-drag · Zoom wheel · Camera view V<br><b>Touch</b> Stick to move · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll · weapon button switches · two fingers twist to turn, pinch to zoom</div>
     `);
     sh.querySelector('[data-a="resume"]').onclick = () => this.close();
     sh.querySelector('[data-a="music"]').onclick = e => { g.audio.setMusic(!g.audio.musicOn); e.target.textContent = `Music: ${g.audio.musicOn ? 'on' : 'off'}`; };
+    sh.querySelector('[data-a="cam"]').onclick = e => { g.setCamMode(g.camMode === 'near' ? 'high' : 'near'); e.target.textContent = `Camera: ${g.camMode === 'near' ? 'close (behind the shoulder)' : 'high (overhead)'}`; };
     sh.querySelector('[data-a="title"]').onclick = () => { g.save(); location.reload(); };
   }
 

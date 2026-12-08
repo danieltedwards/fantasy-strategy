@@ -19,6 +19,7 @@ export class Input {
         if (k === 'r') this.pressed.weaponNext = true;
         if (k >= '1' && k <= '5') this.pressed.slot = +k - 1;
         if (k === 'm' || k === 'tab') this.pressed.map = true;
+        if (k === 'v') this.pressed.view = true;
         if (k === 'escape' || k === 'p') this.pressed.pause = true;
       }
       this.keys.add(k);
@@ -119,6 +120,7 @@ export class Input {
     s.mapPressed = this.pressed.map;
     s.pausePressed = this.pressed.pause;
     s.charPressed = !!this.pressed.char;
+    s.viewPressed = !!this.pressed.view;
     s.weaponNext = on && !!this.pressed.weaponNext;
     s.weaponSlot = on && this.pressed.slot != null ? this.pressed.slot : null;
     s.turn = (k.has('q') ? -1 : 0) + (k.has('e') ? 1 : 0);

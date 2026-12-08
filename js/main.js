@@ -62,6 +62,8 @@ class Game {
     this.units = []; this.arrows = []; this.interacts = [];
     this.time = 0; this.paused = 0; this.shakeT = 0;
     this.camYaw = 0; this.camZoom = 1; this.camFocus = null;
+    // 'near' = low, over-the-shoulder; 'high' = the old overhead view
+    try { this.camMode = localStorage.getItem('oathbound.cam') || 'near'; } catch (e) { this.camMode = 'near'; }
     this.raycaster = new THREE.Raycaster(); this.fadeT = 0;
     this.S = null;
     this.conquest = null; this.story = null; this.ui = null;
@@ -359,6 +361,11 @@ class Game {
     return best;
   }
 
+  setCamMode(m) {
+    this.camMode = m;
+    try { localStorage.setItem('oathbound.cam', m); } catch (e) { /* storage unavailable */ }
+  }
+
   pauseWorld(on) { this.paused = Math.max(0, this.paused + (on ? 1 : -1)); this.input.enabled = this.paused === 0; }
   shake(s) { this.shakeT = Math.max(this.shakeT, s); }
 
@@ -369,6 +376,7 @@ class Game {
     if (this.S && this.player) {
       if (inp.mapPressed) this.ui.openMap();
       if (inp.charPressed) this.ui.openCharacter();
+      if (inp.viewPressed && !this.ui.modalOpen) { this.setCamMode(this.camMode === 'near' ? 'high' : 'near'); this.ui.toast(this.camMode === 'near' ? 'Camera: close, behind the shoulder' : 'Camera: high, overhead'); }
       if (inp.weaponNext && !this.ui.modalOpen) this.cycleWeapon(1);
       if (inp.weaponSlot != null && this.S.weapons[inp.weaponSlot]) this.equip(this.S.weapons[inp.weaponSlot]);
       if (inp.pausePressed) this.ui.modalOpen ? this.ui.close() : this.ui.openPause();
@@ -446,18 +454,34 @@ class Game {
     }
     const p = this.player;
     const z = this.camZoom * (this.vw < this.vh ? 1.25 : 1);
-    if (this.scene.fog.near !== Math.round(70 * z)) { this.scene.fog.near = Math.round(70 * z); this.scene.fog.far = Math.round(165 * z); cam.far = 420; cam.updateProjectionMatrix(); }
+    const near = this.camMode === 'near';
+    const fogN = Math.round((near ? 85 : 70) * z), fogF = Math.round((near ? 230 : 165) * z);
+    if (this.scene.fog.near !== fogN) { this.scene.fog.near = fogN; this.scene.fog.far = fogF; cam.far = near ? 480 : 420; cam.updateProjectionMatrix(); }
     const y = heightAt(p.x, p.z);
     if (!this.camFocus || this.snapCamera) this.camFocus = new THREE.Vector3(p.x, y, p.z);
     this.snapCamera = false;
     const k = Math.min(1, dt * 7);
     this.camFocus.x += (p.x - this.camFocus.x) * k; this.camFocus.y += (y - this.camFocus.y) * k; this.camFocus.z += (p.z - this.camFocus.z) * k;
     const f = this.camFocus, yaw = this.camYaw;
-    // closer in = a lower, more over-the-shoulder angle
-    const height = 22 * z * (0.75 + 0.25 * z), back = 16 * z;
-    cam.position.set(f.x + Math.sin(yaw) * back, f.y + height, f.z + Math.cos(yaw) * back);
+    const sx = Math.sin(yaw), cz = Math.cos(yaw);
+    let lookY = f.y + 1.4, lookAhead = 0;
+    if (near) {
+      // low and behind: the knight sits in the lower third, the land ahead fills the frame
+      const back = 10.5 * z, height = 3.4 + 3.6 * z;
+      cam.position.set(f.x + sx * back, f.y + height, f.z + cz * back);
+      // never sink the camera into a hillside behind you
+      const ground = heightAt(cam.position.x, cam.position.z) + 1.6;
+      if (cam.position.y < ground) cam.position.y += (ground - cam.position.y);
+      this.camLift = (this.camLift || 0) + ((cam.position.y - (f.y + height)) - (this.camLift || 0)) * Math.min(1, dt * 5);
+      cam.position.y = Math.max(f.y + height + this.camLift, ground - 0.4);
+      lookY = f.y + 2.0; lookAhead = 3.5;
+    } else {
+      // closer in = a lower, more over-the-shoulder angle
+      const height = 22 * z * (0.75 + 0.25 * z), back = 16 * z;
+      cam.position.set(f.x + sx * back, f.y + height, f.z + cz * back);
+    }
     if (this.shakeT > 0) { this.shakeT -= dt; const s = this.shakeT * 1.4; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; }
-    cam.lookAt(f.x, f.y + 1.4, f.z);
+    cam.lookAt(f.x - sx * lookAhead, lookY, f.z - cz * lookAhead);
     this.sun.position.set(p.x + 30, y + 60, p.z + 20);
     this.sun.target.position.set(p.x, y, p.z);
     this.fadeBuildings(dt);
