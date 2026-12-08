@@ -565,6 +565,7 @@ export class Player extends Unit {
     const yaw = g.camYaw || 0, c = Math.cos(yaw), s = Math.sin(yaw);
     const mx = c * inp.mx + s * inp.mz, mz = -s * inp.mx + c * inp.mz;
     const mag = Math.min(1, Math.hypot(mx, mz)), moving = mag > 0.1;
+    this.moveMag = mag;
     const sprinting = inp.sprint && this.stamina > 5 && moving;
     const baseSpeed = (TYPES.player.speed + this.stats().boots * 0.7) * (sprinting ? 1.45 : 1);
     const walk = (k, turn) => {
@@ -714,9 +715,20 @@ export class Player extends Unit {
     return best;
   }
 
+  // in the close view you fight where the camera looks
+  camAim(always) {
+    const g = this.game;
+    if (g.camMode !== 'near') return false;
+    if (!always && (this.moveMag || 0) > 0.1) return false;
+    const yaw = g.camYaw || 0;
+    this.face = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
+    return true;
+  }
+
   shoot() {
     const g = this.game, W = this.weapon();
-    const t = this.nearestFoe(W.range, 1.0) || this.nearestFoe(10, Math.PI);
+    const aimed = this.camAim(true);
+    const t = aimed ? this.nearestFoe(W.range, 0.3) : this.nearestFoe(W.range, 1.0) || this.nearestFoe(10, Math.PI);
     if (t) this.face = Math.atan2(t.x - this.x, t.z - this.z);
     this.state = 'attack'; this.t = 0; this.atkPhase = 'wind'; this.atk = null;
     this.stamina -= 5; this.stamRegenDelay = 0.4;
@@ -734,6 +746,7 @@ export class Player extends Unit {
     this.atk = A;
     this.state = 'attack'; this.t = 0; this.prevF = 0; this.didHit = false; this.queued = false;
     this.stamina -= A.heavy ? 16 : A.dash ? 14 : 9; this.stamRegenDelay = 0.6;
+    this.camAim(false);
     const best = this.nearestFoe(Math.max(5.5, W.range + 2 + (A.dash ? 3 : 0)), 1.3);
     if (best) this.face = Math.atan2(best.x - this.x, best.z - this.z);
   }

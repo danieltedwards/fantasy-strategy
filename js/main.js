@@ -61,7 +61,7 @@ class Game {
     this.fx = new FX(this.scene, this.camera, document.getElementById('ftext'));
     this.units = []; this.arrows = []; this.interacts = [];
     this.time = 0; this.paused = 0; this.shakeT = 0;
-    this.camYaw = 0; this.camZoom = 1; this.camFocus = null;
+    this.camYaw = 0; this.camPitch = 0.5; this.camZoom = 1; this.camFocus = null;
     // 'near' = low, over-the-shoulder; 'high' = the old overhead view
     try { this.camMode = localStorage.getItem('oathbound.cam') || 'near'; } catch (e) { this.camMode = 'near'; }
     this.raycaster = new THREE.Raycaster(); this.fadeT = 0;
@@ -394,8 +394,16 @@ class Game {
       if (inp.weaponSlot != null && this.S.weapons[inp.weaponSlot]) this.equip(this.S.weapons[inp.weaponSlot]);
       if (inp.pausePressed) this.ui.modalOpen ? this.ui.close() : this.ui.openPause();
     }
-    // camera: twist and pinch (touch), wheel and Q/E (desktop)
+    // camera: mouse look (close view), one-finger drag, twist and pinch (touch), wheel and Q/E
+    const lookOK = this.camMode === 'near' && !!this.player && this.paused === 0 && !this.ui.modalOpen;
+    this.input.lookOK = lookOK;
+    if (!lookOK) this.input.freeMouse();
+    if (lookOK && !this.lookHinted && !this.input.touchedRecently() && matchMedia('(pointer: fine)').matches) {
+      this.lookHinted = true; this.ui.toast('Click the world and your mouse steers the camera. Esc frees it.');
+    }
     this.camYaw += this.input.consumeYaw() + inp.turn * dt * 2;
+    const dp = this.input.consumePitch();
+    if (this.camMode === 'near') this.camPitch = Math.min(0.95, Math.max(0.12, this.camPitch + dp));
     this.camZoom = Math.min(1.9, Math.max(0.45, this.camZoom * this.input.consumeZoom()));
     if (this.S && this.player && this.S.rank !== this.lastRank) {
       if (this.S.rank > this.lastRank) { this.S.points = (this.S.points || 0) + 2; this.ui.toast('New rank: +2 attribute points'); }
@@ -479,15 +487,17 @@ class Game {
     const sx = Math.sin(yaw), cz = Math.cos(yaw);
     let lookY = f.y + 1.4, lookAhead = 0;
     if (near) {
-      // low and behind: the knight sits in the lower third, the land ahead fills the frame
-      const back = 10.5 * z, height = 3.4 + 3.6 * z;
+      // behind and a little above: the knight sits in the lower third, the land ahead
+      // fills the frame. Mouse (or a finger) tilts it up and down between ~7° and ~55°.
+      const D = 15 * z, pitch = this.camPitch;
+      const back = D * Math.cos(pitch), height = 1.6 + D * Math.sin(pitch);
       cam.position.set(f.x + sx * back, f.y + height, f.z + cz * back);
       // never sink the camera into a hillside behind you
       const ground = heightAt(cam.position.x, cam.position.z) + 1.6;
       if (cam.position.y < ground) cam.position.y += (ground - cam.position.y);
       this.camLift = (this.camLift || 0) + ((cam.position.y - (f.y + height)) - (this.camLift || 0)) * Math.min(1, dt * 5);
       cam.position.y = Math.max(f.y + height + this.camLift, ground - 0.4);
-      lookY = f.y + 2.0; lookAhead = 3.5;
+      lookY = f.y + 2.0; lookAhead = 3.5 * Math.cos(pitch);
     } else {
       // closer in = a lower, more over-the-shoulder angle
       const height = 22 * z * (0.75 + 0.25 * z), back = 16 * z;

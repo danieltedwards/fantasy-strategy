@@ -95,7 +95,7 @@ export class Story {
     g.addInteract({ id: 'edric', unit: e, label: 'Talk', use: () => this.talkEdric() });
     if (!this.S.flags.introShown) {
       this.S.flags.introShown = true;
-      g.ui.caption(['Hallowmere, the isle of six houses.', 'You are a nobody from the fen village of Brackwater.', 'Today, a knight came looking for a squire.']).then(() => g.ui.hint('Move with WASD or the stick. Walk to Ser Edric and press F (or USE). Two fingers twist and pinch the camera; on a keyboard, Q/E turn it and the wheel zooms.', 6));
+      g.ui.caption(['Hallowmere, the isle of six houses.', 'You are a nobody from the fen village of Brackwater.', 'Today, a knight came looking for a squire.']).then(() => g.ui.hint('Move with WASD or the stick. Walk to Ser Edric and press F (or USE). Drag a finger on the world to look around; with a mouse, click the world and the mouse steers the camera (Esc frees it).', 6));
     }
   }
   obj_start() {

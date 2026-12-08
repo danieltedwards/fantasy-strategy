@@ -4,7 +4,10 @@ export class Input {
     this.keys = new Set();
     this.state = { mx: 0, mz: 0, attackPressed: false, rollPressed: false, usePressed: false, block: false, sprint: false };
     this.pressed = { attack: false, roll: false, use: false, map: false, pause: false };
-    this.yawAcc = 0; this.zoomAcc = 1; this.touches = new Map(); this.gesture = null;
+    this.yawAcc = 0; this.pitchAcc = 0; this.zoomAcc = 1;
+    // mouse look: the game sets lookOK when the close camera is on and nothing is open
+    this.lookOK = false; this.unlockAt = -1e9;
+    try { this.sens = +localStorage.getItem('oathbound.sens') || 1; this.invertY = localStorage.getItem('oathbound.invertY') === '1'; } catch (e) { this.sens = 1; this.invertY = false; } this.touches = new Map(); this.gesture = null;
     this.stick = { x: 0, z: 0, id: null };
     this.touchBlock = false; this.mouseBlock = false;
     this.enabled = true;
@@ -20,7 +23,8 @@ export class Input {
         if (k >= '1' && k <= '5') this.pressed.slot = +k - 1;
         if (k === 'm' || k === 'tab') this.pressed.map = true;
         if (k === 'v') this.pressed.view = true;
-        if (k === 'escape' || k === 'p') this.pressed.pause = true;
+        // Esc first frees a captured mouse; only a second Esc opens the pause menu
+        if (k === 'p' || (k === 'escape' && !this.locked() && performance.now() - this.unlockAt > 300)) this.pressed.pause = true;
       }
       this.keys.add(k);
       if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'tab'].includes(k)) e.preventDefault();
@@ -29,13 +33,33 @@ export class Input {
     addEventListener('blur', () => { this.keys.clear(); this.mouseBlock = false; });
   }
 
+  locked() { return !!this.canvas && document.pointerLockElement === this.canvas; }
+  lockMouse() { if (this.canvas && this.canvas.requestPointerLock && !this.locked()) { try { const r = this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* not allowed here */ } } }
+  freeMouse() { if (this.locked()) document.exitPointerLock(); }
+  setSens(v) { this.sens = v; try { localStorage.setItem('oathbound.sens', String(v)); } catch (e) { /* storage unavailable */ } }
+  setInvertY(v) { this.invertY = v; try { localStorage.setItem('oathbound.invertY', v ? '1' : '0'); } catch (e) { /* storage unavailable */ } }
+
   bindCanvas(canvas) {
+    this.canvas = canvas;
+    document.addEventListener('pointerlockchange', () => {
+      if (!this.locked()) { this.unlockAt = performance.now(); this.mouseAttack = false; this.mouseBlock = false; }
+      else if (this.onLock) this.onLock();
+    });
     canvas.addEventListener('mousedown', e => {
+      // in the close view the first click captures the mouse (and does not swing)
+      if (e.button === 0 && this.lookOK && !this.locked() && !this.touchedRecently()) { e.preventDefault(); this.lockMouse(); return; }
       if (e.button === 0) { this.pressed.attack = true; this.mouseAttack = true; }
       if (e.button === 2) this.mouseBlock = true;
       if (e.button === 1) { e.preventDefault(); this.midDrag = e.clientX; }
     });
-    addEventListener('mousemove', e => { if (this.midDrag != null) { this.yawAcc -= (e.clientX - this.midDrag) * 0.008; this.midDrag = e.clientX; } });
+    addEventListener('mousemove', e => {
+      if (this.locked()) {
+        const k = 0.0022 * this.sens;
+        this.yawAcc -= e.movementX * k;
+        this.pitchAcc += e.movementY * k * (this.invertY ? -1 : 1);
+        return;
+      }
+      if (this.midDrag != null) { this.yawAcc -= (e.clientX - this.midDrag) * 0.008; this.midDrag = e.clientX; } });
     addEventListener('mouseup', e => { if (e.button === 1) this.midDrag = null; });
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomAcc *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
     // two fingers on the world: twist to turn the camera, pinch to zoom. No panning.
@@ -45,12 +69,24 @@ export class Input {
     };
     canvas.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch') return;
+      this.lastTouch = performance.now();
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.touches.size === 2) this.gesture = info();
     });
     canvas.addEventListener('pointermove', e => {
       if (!this.touches.has(e.pointerId)) return;
+      const prev = this.touches.get(e.pointerId);
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.lastTouch = performance.now();
+      // one finger dragged across the world steers the camera. The stick and the
+      // buttons are their own elements, so their touches never reach this.
+      if (this.touches.size === 1) {
+        let dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+        if (document.body.classList.contains('rot')) [dx, dy] = [dy, -dx];
+        const k = 0.006 * this.sens;
+        this.yawAcc -= dx * k;
+        this.pitchAcc += dy * k * (this.invertY ? -1 : 1);
+      }
       if (this.touches.size === 2 && this.gesture) {
         const now = info();
         let da = now.ang - this.gesture.ang;
@@ -97,6 +133,8 @@ export class Input {
     btn('#b-weapon', () => { this.pressed.weaponNext = true; });
   }
 
+  touchedRecently() { return performance.now() - (this.lastTouch || -1e9) < 800; }
+  consumePitch() { const p = this.pitchAcc; this.pitchAcc = 0; return p; }
   consumeYaw() { const y = this.yawAcc; this.yawAcc = 0; return y; }
   consumeZoom() { const z = this.zoomAcc; this.zoomAcc = 1; return z; }
 

@@ -222,3 +222,6 @@ body.compact #capbox { bottom: 30%; font-size: .85rem; padding: 5px 12px; }
 .wep:disabled { opacity: .5; }
 .wep .note { font-weight: 500; font-size: .72rem; color: #6a5a46; max-width: 150px; }
 .sheet.arsenal .weps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+.slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: .95rem; color: #3a2c1e; padding: 4px 2px; }
+.slider input { grid-column: 1 / -1; width: 100%; accent-color: #8a5a2b; }
