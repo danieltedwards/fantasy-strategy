@@ -10,6 +10,29 @@ export class Audio {
     this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.startMusic();
+    this.watchBackground();
+  }
+
+  // Phones keep a home-screen app alive in the background, so silence
+  // everything the moment the page is hidden and bring it back on return.
+  watchBackground() {
+    this.bg = document.hidden;
+    const hide = () => {
+      this.bg = true;
+      if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    };
+    const show = () => {
+      if (document.hidden) return;
+      this.bg = false;
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', () => (document.hidden ? hide() : show()));
+    addEventListener('pagehide', hide);
+    addEventListener('pageshow', show);
+    // iOS can refuse to resume until the next touch, so retry on any tap.
+    addEventListener('pointerdown', show, true);
+    addEventListener('touchend', show, true);
+    if (this.bg) hide();
   }
   setMusic(on) { this.musicOn = on; if (this.music) this.music.gain.value = on ? 0.22 : 0; }
 
@@ -30,7 +53,7 @@ export class Audio {
   }
 
   play(name) {
-    if (!this.ctx || !this.on) return;
+    if (!this.ctx || !this.on || this.bg) return;
     const now = this.ctx.currentTime;
     if (this.last[name] && now - this.last[name] < 0.04) return;
     this.last[name] = now;
@@ -69,7 +92,7 @@ export class Audio {
     const tick = () => {
       if (!this.ctx) return;
       const n = phrase[step % phrase.length];
-      if (n >= 0 && this.musicOn) {
+      if (n >= 0 && this.musicOn && !this.bg && this.ctx.state === 'running') {
         const f = scale[n] / (step % 32 < 16 ? 1 : 2);
         this.tone(f, 0.9, 'triangle', 0.25, 0, 0, this.music);
         if (step % 4 === 0) this.tone(f / 2, 1.6, 'sine', 0.2, 0, 0, this.music);
