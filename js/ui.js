@@ -238,12 +238,14 @@ export class UI {
   panel(html, cls = '') {
     const el = $('#panel');
     el.innerHTML = `<div class="sheet ${cls}">${html}</div>`;
-    el.hidden = false; this.modalOpen = true; this.game.pauseWorld(true);
+    // re-rendering an open panel (muster, arsenal...) must not pause the world a second time,
+    // or closing it leaves the pause count above zero and the player frozen
+    el.hidden = false; if (!this.modalOpen) { this.modalOpen = true; this.game.pauseWorld(true); }
     el.onclick = e => { if (e.target === el) this.close(); };
     const x = el.querySelector('.close'); if (x) x.onclick = () => this.close();
     return el.querySelector('.sheet');
   }
-  close() { const el = $('#panel'); el.hidden = true; el.innerHTML = ''; this.modalOpen = false; this.game.pauseWorld(false); }
+  close() { const el = $('#panel'); el.hidden = true; el.innerHTML = ''; if (this.modalOpen) { this.modalOpen = false; this.game.pauseWorld(false); } }
 
   openMuster(id) {
     const g = this.game, S = g.S, t = S.terr[id], s = siteById[id], st = S.stats;
