@@ -4,6 +4,7 @@ import { SITES, siteById, paintIslandHD, W, D, CROWN } from './terrain.js';
 import { HOUSES, houseColor } from './conquest.js';
 import { RANKS } from './story.js';
 import { WEAPONS } from './units.js';
+import { BUILDINGS, bl } from './town.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -250,7 +251,14 @@ export class UI {
   openMuster(id) {
     const g = this.game, S = g.S, t = S.terr[id], s = siteById[id], st = S.stats;
     const cap = g.followerCap(), men = g.followers().length;
-    const smith = s.seat || id === g.holdingId();
+    const smith = s.seat || id === g.holdingId() || bl(t, 'castle');
+    const bk = bl(t, 'barracks');
+    const troop = (k, n, d) => `<button class="tile" data-a="recruit:${k}" ${S.gold < g.troopCost(k) || men >= cap ? 'disabled' : ''}><b>${n}</b><small>${g.troopCost(k)} gold · ${d} · ${men}/${cap} follow you</small></button>`;
+    const builds = Object.entries(BUILDINGS).filter(([k, B]) => !(B.keepOnly && s.seat)).map(([k, B]) => {
+      const lvl = bl(t, k), cb = g.conquest.canBuild(id, k), c = cb.ok ? g.price(cb.cost) : 0;
+      const stars = B.max > 1 ? ' ' + '★'.repeat(lvl) + '☆'.repeat(B.max - lvl) : '';
+      return `<button class="tile" data-a="build:${k}" ${!cb.ok || S.gold < c ? 'disabled' : ''}><b>${B.icon} ${B.name}${stars}</b><small>${cb.ok ? `${c} gold · ${B.desc[lvl]}` : lvl >= B.max ? B.desc[B.max - 1] : cb.why}</small></button>`;
+    }).join('');
     const up = [
       ['sword', 'Weapon forging', 'More damage with every weapon'], ['armor', 'Armour', '+20 health'], ['shield', 'Shield', '+20 stamina, stronger blocks'], ['boots', 'Riding boots', 'Faster on your feet']
     ];
@@ -259,13 +267,16 @@ export class UI {
       <button class="close" aria-label="Close">✕</button>
       <p class="eyebrow">Your banner</p>
       <h2>${esc(s.name)}</h2>
-      <p class="sub">Garrison ${t.garrison} · walls ${['none', 'palisade', 'stone'][t.fort]} · ${s.income * 3} gold per tithe</p>
+      <p class="sub">Garrison ${t.garrison}/${g.conquest.garrisonCap(t)} · walls ${['none', 'palisade', 'stone'][t.fort]} · ${Math.round(s.income * 3 * (1 + 0.45 * bl(t, 'market')))} gold per tithe</p>
       <div class="grid">
         <button class="tile" data-a="rest"><b>Rest</b><small>Heal to full</small></button>
-        <button class="tile" data-a="recruit" ${S.gold < g.recruitCost() || men >= cap ? 'disabled' : ''}><b>Recruit a man-at-arms</b><small>${g.recruitCost()} gold · ${men}/${cap} follow you</small></button>
+        ${troop('man', 'Recruit a man-at-arms', 'sword and shield')}
+        ${bk >= 1 ? troop('archer', 'Recruit an archer', 'shoots from range') : ''}
+        ${bk >= 2 ? troop('knight', 'Recruit a knight', 'heavy plate, hits hard') : ''}
         <button class="tile" data-a="reinforce" ${S.gold < 25 ? 'disabled' : ''}><b>Reinforce garrison</b><small>25 gold · +3 defenders</small></button>
-        <button class="tile" data-a="fortify" ${S.gold < 60 || t.fort >= 2 ? 'disabled' : ''}><b>Fortify walls</b><small>${t.fort >= 2 ? 'Walls at full strength' : '60 gold · tougher defenders'}</small></button>
+        <button class="tile" data-a="fortify" ${S.gold < 60 || t.fort >= 2 ? 'disabled' : ''}><b>Fortify walls</b><small>${t.fort >= 2 ? 'Stone walls' : t.fort ? '60 gold · stone walls, tougher defenders' : '60 gold · tougher defenders'}</small></button>
       </div>
+      <p class="eyebrow">Build</p><div class="grid">${builds}</div>
       ${smith ? `<p class="eyebrow">Armoury</p><div class="grid">${Object.entries(WEAPONS).filter(([k]) => k !== 'sword').map(([k, w]) => {
         const own = S.weapons.includes(k), locked = w.rank && S.rank < w.rank, c = g.price(w.cost);
         return `<button class="tile" data-w="${k}" ${own ? (S.weapon === k ? 'disabled' : '') : (S.gold < c || locked ? 'disabled' : '')}><b>${w.icon} ${w.name}</b><small>${own ? (S.weapon === k ? 'Equipped' : 'Owned · tap to equip') : locked ? 'Sold to Lords and above' : `${c} gold · ${w.note}`}</small></button>`;
@@ -357,9 +368,9 @@ export class UI {
       <p class="eyebrow">Your company</p><h2>${men.length} of ${g.followerCap()} men-at-arms</h2>
       <div class="rows">
         ${S.flags.edricJoined ? `<div><span>Ser Edric Vane</span><b>${ed ? `${Math.ceil(ed.hp)}/${ed.max}` : S.flags.edricDown ? 'Wounded. Rest at a banner.' : 'Away'}</b></div>` : ''}
-        ${men.map((m, i) => `<div><span>Man-at-arms ${i + 1}</span><b>${Math.ceil(m.hp)}/${m.max}</b></div>`).join('') || '<div><span>No men yet</span><b></b></div>'}
+        ${men.map((m, i) => `<div><span>${{ archer: 'Archer', knight: 'Knight' }[m.fkind] || 'Man-at-arms'} ${i + 1}</span><b>${Math.ceil(m.hp)}/${m.max}</b></div>`).join('') || '<div><span>No men yet</span><b></b></div>'}
       </div>
-      <p class="sub small">Recruit men at any of your banners (${g.recruitCost()} gold each). Command raises how many follow you and how hard they hit.</p>`);
+      <p class="sub small">Recruit men at any of your banners (${g.recruitCost()} gold each). Build barracks to train archers and knights and to lead more men. Command raises how many follow you and how hard they hit.</p>`);
   }
 
   openArsenal() {

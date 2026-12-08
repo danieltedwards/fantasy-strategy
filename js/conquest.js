@@ -3,7 +3,8 @@
 // guards and stand at the banner to take it. Rival houses raise men and send
 // war bands marching down the roads to take land from each other and from you.
 import * as THREE from 'three';
-import { SITES, siteById, heightAt, addCollider } from './terrain.js';
+import { SITES, siteById, heightAt, addCollider, walkable, collides } from './terrain.js';
+import { BUILDINGS, bl, makeMarket, makeBarracks, makeArcherTower, makeGatehouse, makeStoneRing, makeGreatKeep, drum } from './town.js';
 import { makeStronghold, waveFlag, setProgress } from './models.js';
 import { Unit } from './units.js';
 
@@ -53,16 +54,158 @@ export class Conquest {
         if (inFlag) return;
         o.material = o.material.clone(); mats.push(o.material); solid.push(o);
       });
-      this.sh[s.id] = { ...built, site: s, capture: 0, solid, mats };
+      this.sh[s.id] = { ...built, site: s, capture: 0, solid, mats, town: [], cols: new Set(), towers: [], slots: null };
       if (s.seat) {
         // the gate faces +z in the castle's own frame
         const gx = Math.sin(built.group.rotation.y), gz = Math.cos(built.group.rotation.y);
         this.gates.push({ x: s.x, z: s.z, R: 11.5, gi: { x: s.x + gx * 8, z: s.z + gz * 8 }, go: { x: s.x + gx * 15, z: s.z + gz * 15 } });
       }
     }
+    this.buildAllTowns();
   }
 
   get T() { return this.game.S.terr; }
+
+  // ---------------------------------------------------------------- building
+  // local stronghold coordinates (gate toward +z) to world
+  toWorld(sh, x, z) {
+    const s = sh.site, ry = sh.group.rotation.y, c = Math.cos(ry), n = Math.sin(ry);
+    return { x: s.x + x * c + z * n, z: s.z - x * n + z * c };
+  }
+  // building plots outside the walls that are on dry, open ground
+  townSlots(sh) {
+    if (sh.slots) return sh.slots;
+    const cand = [[15, 3], [-16, 1], [16, -11], [-16, -11], [0, -20], [12, 15], [-12, 15]];
+    sh.slots = cand.filter(([x, z]) => {
+      for (const [dx, dz] of [[0, 0], [-4, -2], [4, -2], [-4, 4], [4, 4]]) { const w = this.toWorld(sh, x + dx, z + dz); if (!walkable(w.x, w.z)) return false; }
+      return true;
+    });
+    return sh.slots;
+  }
+  place(sh, obj, x, z, rot = 0, sink = 0.15) {
+    const w = this.toWorld(sh, x, z);
+    obj.position.set(w.x, heightAt(w.x, w.z) - sink, w.z);
+    obj.rotation.y = sh.group.rotation.y + rot;
+    obj.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    this.game.scene.add(obj);
+    // its own materials, so it can turn see-through when it hides the knight
+    const mats = [], solid = [];
+    obj.traverse(o => { if (o.isMesh && !o.userData.torch) { o.material = o.material.clone(); mats.push(o.material); solid.push(o); } });
+    obj.updateMatrixWorld(true);
+    sh.town.push({ obj, mats, solid, fade: 1, box: new THREE.Box3().setFromObject(obj).expandByScalar(0.8) });
+    return w;
+  }
+  col(sh, key, c) {
+    if (sh.cols.has(key)) return;
+    sh.cols.add(key);
+    if (c.t === 'c') { const p = this.toWorld(sh, c.x, c.z); addCollider({ t: 'c', x: p.x, z: p.z, r: c.r }); }
+    else { const a = this.toWorld(sh, c.ax, c.az), b = this.toWorld(sh, c.bx, c.bz); addCollider({ t: 's', ax: a.x, az: a.z, bx: b.x, bz: b.z, r: c.r }); }
+  }
+  buildTown(id) {
+    const sh = this.sh[id], t = this.T[id], s = sh.site, g = this.game;
+    sh.town.forEach(p => g.scene.remove(p.obj)); sh.town = []; sh.towers = [];
+    if (!t) return;
+    const slots = this.townSlots(sh);
+    const color = this.colorOf(id);
+    let si = 0;
+    const plot = () => slots[si++];
+    // market and barracks take the first two clear plots
+    if (bl(t, 'market')) { const p = plot(); if (p) { this.place(sh, makeMarket(bl(t, 'market')), p[0], p[1], 0); this.col(sh, 'mk1', { t: 's', ax: p[0] - 2.8, az: p[1], bx: p[0] + 3.4, bz: p[1], r: 1.0 }); if (bl(t, 'market') >= 2) this.col(sh, 'mk2', { t: 's', ax: p[0] - 2.2, az: p[1] - 5.2, bx: p[0] + 2.2, bz: p[1] - 5.2, r: 1.9 }); } } else si++;
+    if (bl(t, 'barracks')) { const p = plot(); if (p) { this.place(sh, makeBarracks(bl(t, 'barracks')), p[0], p[1], 0); this.col(sh, 'bk', { t: 's', ax: p[0] - 3.4, az: p[1], bx: p[0] + 3.4, bz: p[1], r: 2.1 }); } }
+    // archer towers: a pair before the gate, then a pair behind
+    const tw = bl(t, 'towers');
+    const tpos = [[-7.5, 16], [7.5, 16], [-14, -16], [14, -16]].slice(0, tw * 2);
+    tpos.forEach(([x, z], i) => {
+      const w = this.toWorld(sh, x, z);
+      if (!walkable(w.x, w.z)) return;
+      const m = makeArcherTower(color);
+      this.place(sh, m, x, z, 0, 0.3);
+      this.col(sh, 'tw' + i, { t: 'c', x, z, r: 1.9 });
+      sh.towers.push({ x: w.x, z: w.z, y: heightAt(w.x, w.z) + 7.4, cd: 1 + i * 0.4, pen: m.userData.pennant });
+    });
+    const posts = 24, a0 = Math.PI * 0.6, a21 = (21 / posts) * Math.PI * 2 + a0;
+    if (!s.seat) {
+      if (t.fort >= 2) {
+        const ring = makeStoneRing(10.6, a0 - Math.PI * 2 + Math.PI * 2, a21, 18);
+        this.place(sh, ring, 0, 0, 0, 0.2);
+        // place() rotates by the stronghold's yaw; the ring was built in local coordinates
+        for (let i = 0; i < 18; i++) {
+          const aa = a0 + (i / 18) * (a21 - a0), ab = a0 + ((i + 1) / 18) * (a21 - a0);
+          this.col(sh, 'sr' + i, { t: 's', ax: Math.cos(aa) * 10.6, az: Math.sin(aa) * 10.6, bx: Math.cos(ab) * 10.6, bz: Math.sin(ab) * 10.6, r: 0.55 });
+        }
+      }
+      if (bl(t, 'gate')) {
+        const c = (a21 + a0 + Math.PI * 2) / 2, half = ((a0 + Math.PI * 2) - a21) / 2;
+        const hw = 10 * Math.sin(half) - 0.9;
+        const gx = Math.cos(c) * 10.2, gz = Math.sin(c) * 10.2;
+        this.place(sh, makeGatehouse(hw), gx, gz, Math.PI / 2 - c, 0.1);
+        for (const k of [-1, 1]) this.col(sh, 'gh' + k, { t: 'c', x: Math.cos(c + k * half) * 10, z: Math.sin(c + k * half) * 10, r: 1.5 });
+      }
+      if (bl(t, 'castle')) {
+        const keep = makeGreatKeep(); keep.scale.setScalar(1.15);
+        this.place(sh, keep, -6, -6, 0, 0.1);
+        [1.15, 1.5, 1.85].forEach((f, i) => {
+          const a = f * Math.PI, d = drum(1.6, 6.2);
+          this.place(sh, d, Math.cos(a) * 10.6, Math.sin(a) * 10.6, 0, 0.1);
+          this.col(sh, 'ct' + i, { t: 'c', x: Math.cos(a) * 10.6, z: Math.sin(a) * 10.6, r: 1.7 });
+        });
+      }
+    } else if (bl(t, 'gate')) {
+      this.place(sh, makeGatehouse(3.3), 0, 11.2, 0, 0.1);
+      for (const k of [-1, 1]) this.col(sh, 'gh' + k, { t: 'c', x: k * 4.4, z: 11.2, r: 1.3 });
+    }
+  }
+  buildAllTowns() { for (const id of Object.keys(this.sh)) this.buildTown(id); }
+  // can this land have this building next?
+  canBuild(id, k) {
+    const t = this.T[id], B = BUILDINGS[k], s = siteById[id], lvl = bl(t, k);
+    if (lvl >= B.max) return { ok: false, why: 'Built' };
+    if (B.keepOnly && s.seat) return { ok: false, why: 'Already a castle' };
+    if (B.needsFort && t.fort < B.needsFort) return { ok: false, why: 'Needs stone walls first' };
+    if ((k === 'market' || k === 'barracks') && !bl(t, k)) {
+      const used = (bl(t, 'market') ? 1 : 0) + (bl(t, 'barracks') ? 1 : 0);
+      if (this.townSlots(this.sh[id]).length <= used) return { ok: false, why: 'No room to build' };
+    }
+    return { ok: true, cost: B.cost[lvl] };
+  }
+  build(id, k) {
+    const t = this.T[id];
+    t.b = t.b || {};
+    t.b[k] = (t.b[k] || 0) + 1;
+    this.buildTown(id);
+    const sh = this.sh[id];
+    if (sh.live && t.owner === 'player') { this.despawnGarrison(id); this.spawnGarrison(id); }
+  }
+  // how hard this land is to take
+  defence(t) { return 1 + 0.3 * t.fort + 0.25 * bl(t, 'towers') + 0.5 * bl(t, 'gate') + 0.4 * bl(t, 'castle'); }
+  garrisonCap(t) { return 4 + t.fort * 2 + bl(t, 'barracks') * 2 + bl(t, 'gate') * 2 + bl(t, 'castle') * 3; }
+
+  // archer towers loose arrows at anyone hostile to their owner
+  updateTowers(dt) {
+    const g = this.game, p = g.player;
+    if (!p || g.S.act < 2) return;
+    for (const [id, sh] of Object.entries(this.sh)) {
+      if (!sh.towers.length || Math.hypot(sh.site.x - p.x, sh.site.z - p.z) > 60) continue;
+      const owner = this.T[id].owner;
+      const team = owner;
+      const dmg = owner === 'player' ? 12 + this.game.attr('command') : 10 * g.enemyScale(owner);
+      for (const tw of sh.towers) {
+        if (tw.pen) tw.pen.rotation.y = Math.sin(g.time * 3 + tw.x) * 0.4;
+        tw.cd -= dt;
+        if (tw.cd > 0) continue;
+        let best = null, bd = 21;
+        for (const u of g.units) {
+          if (!u.alive || u.state === 'dead' || u.cfg.dummy || u.kind === 'wyrm') continue;
+          if (!g.hostile({ team }, u)) continue;
+          const d = Math.hypot(u.x - tw.x, u.z - tw.z);
+          if (d < bd) { bd = d; best = u; }
+        }
+        if (!best) { tw.cd = 0.4; continue; }
+        tw.cd = 1.7 + Math.random() * 0.6;
+        g.shootArrow({ x: tw.x, z: tw.z, face: 0, team, isPlayer: false, cfg: { dmg } }, best, { y0: tw.y, dmg, speed: 24, life: 1.3 });
+      }
+    }
+  }
 
   // Route through a castle gate when one end of a walk is inside the walls and the other outside.
   waypoint(x, z, tx, tz) {
@@ -135,10 +278,11 @@ export class Conquest {
     this.incomeT -= dt;
     if (this.incomeT <= 0) { this.incomeT = INCOME_TICK; this.income(); }
     for (const b of this.bands.slice()) this.updateBand(b, dt);
+    this.updateTowers(dt);
   }
 
-  guardKind(owner, i) {
-    if (owner === 'player') return 'militia';
+  guardKind(owner, i, t) {
+    if (owner === 'player') { const b = bl(t, 'barracks') + bl(t, 'castle'); return b && i % 3 === 0 ? 'archer' : b >= 2 && i % 3 === 1 ? 'soldier' : 'militia'; }
     const r = (i * 7919) % 10;
     return r < 2 ? 'archer' : r < 4 ? 'spearman' : 'soldier';
   }
@@ -146,12 +290,12 @@ export class Conquest {
   spawnGarrison(id) {
     const g = this.game, sh = this.sh[id], t = this.T[id], s = sh.site;
     sh.live = []; sh.capture = 0;
-    const n = Math.min(t.garrison, t.owner === 'player' ? 6 + (t.fort || 0) : g.S.act >= 4 ? 11 : 9);
+    const n = Math.min(t.garrison, t.owner === 'player' ? 6 + (t.fort || 0) + bl(t, 'castle') * 2 : g.S.act >= 4 ? 11 : 9);
     const team = t.owner;
     const color = t.owner === 'player' ? g.playerColor() : houseColor(t.owner);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.3, r = 4 + (i % 3) * 2.2;
-      const u = new Unit(g, this.guardKind(t.owner, i), { team, x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r, color, home: { x: s.x, z: s.z, r: 9 }, terr: id, hpMul: 1 + (t.fort || 0) * 0.15 });
+      const u = new Unit(g, this.guardKind(t.owner, i, t), { team, x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r, color, home: { x: s.x, z: s.z, r: 9 }, terr: id, hpMul: 1 + (t.fort || 0) * 0.15 });
       g.units.push(u); sh.live.push(u);
     }
     if (t.owner !== 'player' && (t.captain || t.champion) && g.S.act >= 2) {
@@ -237,10 +381,10 @@ export class Conquest {
     const g = this.game;
     const mine = this.owned('player');
     if (!mine.length) return;
-    const gold = Math.round(mine.reduce((sum, id) => sum + siteById[id].income * 3, 0) * g.titheMul());
+    const gold = Math.round(mine.reduce((sum, id) => sum + siteById[id].income * 3 * (1 + 0.45 * bl(this.T[id], 'market')), 0) * g.titheMul());
     g.addGold(gold, 'Taxes from your lands');
     // your garrisons slowly grow
-    for (const id of mine) { const t = this.T[id]; if (t.garrison < 4 + t.fort * 2 && !this.sh[id].live) t.garrison++; }
+    for (const id of mine) { const t = this.T[id]; if (t.garrison < this.garrisonCap(t) && !this.sh[id].live) t.garrison = Math.min(this.garrisonCap(t), t.garrison + 1 + bl(t, 'barracks')); }
   }
 
   // ---------------------------------------------------------------- AI houses
@@ -251,6 +395,14 @@ export class Conquest {
       const mine = this.owned(h);
       const cap = g.S.act >= 4 ? 13 : g.S.act >= 3 ? 11 : 10;
       for (const id of mine) { const t = this.T[id]; if (t.garrison < cap && !this.sh[id].live) t.garrison += g.S.act >= 4 ? 2 : 1; }
+    }
+    // from Act III the houses build archer towers on their walls, great castles first
+    if (g.S.act >= 3) {
+      for (const h of houses) {
+        if (Math.random() > (g.S.act >= 4 ? 0.5 : 0.25)) continue;
+        const ids = this.owned(h).filter(id => bl(this.T[id], 'towers') < 2 && !this.sh[id].live).sort((a, b) => (siteById[b].seat ? 1 : 0) - (siteById[a].seat ? 1 : 0));
+        if (ids.length) { const t = this.T[ids[0]]; t.b = t.b || {}; t.b.towers = (t.b.towers || 0) + 1; this.buildTown(ids[0]); }
+      }
     }
     // a few war bands per tick across the island; more as your realm grows
     const lands = this.owned('player').length;
@@ -264,7 +416,7 @@ export class Conquest {
         for (const n of ADJ[id]) {
           const tt = this.T[n];
           if (!tt || !this.hostileHouses(h, tt.owner)) continue;
-          const def = tt.garrison * (1 + 0.3 * tt.fort);
+          const def = tt.garrison * this.defence(tt);
           const vsPlayer = tt.owner === 'player';
           if (vsPlayer && g.S.act < 2) continue;
           if (t.garrison - 2 > def * (vsPlayer ? (g.S.act >= 3 ? 0.9 : 1.1) : 1.25)) options.push({ h, from: id, to: n, score: (t.garrison - def) + (vsPlayer ? 3 + lands * 0.4 : 0) + Math.random() * 3 });
@@ -316,14 +468,20 @@ export class Conquest {
       b.x += (b.tx - b.x) / (d || 1) * step; b.z += (b.tz - b.z) / (d || 1) * step;
     }
     const dt2 = Math.hypot(b.tx - b.x, b.tz - b.z);
-    if (dt2 < 9) this.arrive(b);
+    if (dt2 < 9) this.arrive(b, dt);
   }
 
-  arrive(b) {
+  arrive(b, dt = 0) {
     const g = this.game, t = this.T[b.to];
     // the target may have changed hands while they marched
     if (!this.hostileHouses(b.house, t.owner)) { t.garrison += b.size; return this.endBand(b, 'joined'); }
     const sh = this.sh[b.to];
+    // your lands are besieged first: you have time to ride to their aid
+    if (t.owner === 'player' && !sh.live) {
+      if (b.siege == null) { b.siege = 45; g.ui.alert(`${siteById[b.to].name} is under siege! Ride to its aid.`, siteById[b.to]); }
+      b.siege -= dt;
+      if (b.siege > 0) return;
+    }
     if (sh.live) {
       // a live fight: the band's men are already here. When the defenders are all down, the band takes it.
       const defenders = this.liveDefenders(b.to);
@@ -335,7 +493,7 @@ export class Conquest {
     }
     // resolved off-screen
     const att = b.size * (0.8 + Math.random() * 0.5);
-    const def = t.garrison * (1 + 0.3 * t.fort) * (0.8 + Math.random() * 0.5) + (t.owner === 'player' ? 1 : 0);
+    const def = t.garrison * this.defence(t) * (0.8 + Math.random() * 0.5) + (t.owner === 'player' ? 1 : 0);
     if (att > def) {
       const left = Math.max(1, Math.round(b.size - def * 0.7));
       this.capture(b.to, b.house);
@@ -355,6 +513,6 @@ export class Conquest {
     if (why === 'routed' && this.T[b.to].owner === 'player') g.ui.toast('You broke the war band!');
   }
 
-  serialiseBands() { return this.bands.map(b => ({ house: b.house, from: b.from, to: b.to, size: b.size, x: b.x, z: b.z, tx: b.tx, tz: b.tz })); }
+  serialiseBands() { return this.bands.map(b => ({ house: b.house, from: b.from, to: b.to, size: b.size, x: b.x, z: b.z, tx: b.tx, tz: b.tz, siege: b.siege })); }
   restoreBands(list) { this.bands = (list || []).map(b => ({ ...b, units: null, id: Math.random() })); }
 }
