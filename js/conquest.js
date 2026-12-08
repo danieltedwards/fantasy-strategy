@@ -97,6 +97,8 @@ export class Conquest {
   blocs() { return BLOCS[this.game.S.patron] || null; }
   allied(a, b) {
     if (a === b) return true;
+    // after the Broken Oath every house on the island stands together against you
+    if (this.game.S.flags && this.game.S.flags.betrayed) return a !== 'player' && b !== 'player';
     const bl = this.blocs();
     if (!bl) return false;
     return bl.some(x => x.includes(a) && x.includes(b));
@@ -144,12 +146,12 @@ export class Conquest {
   spawnGarrison(id) {
     const g = this.game, sh = this.sh[id], t = this.T[id], s = sh.site;
     sh.live = []; sh.capture = 0;
-    const n = Math.min(t.garrison, t.owner === 'player' ? 6 : 9);
+    const n = Math.min(t.garrison, t.owner === 'player' ? 6 + (t.fort || 0) : g.S.act >= 4 ? 11 : 9);
     const team = t.owner;
     const color = t.owner === 'player' ? g.playerColor() : houseColor(t.owner);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + 0.3, r = 4 + (i % 3) * 2.2;
-      const u = new Unit(g, this.guardKind(t.owner, i), { team, x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r, color, home: { x: s.x, z: s.z, r: 9 }, terr: id, hpMul: 1 + (t.fort || 0) * 0.15 + (g.S.act >= 3 ? 0.25 : 0) });
+      const u = new Unit(g, this.guardKind(t.owner, i), { team, x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r, color, home: { x: s.x, z: s.z, r: 9 }, terr: id, hpMul: 1 + (t.fort || 0) * 0.15 });
       g.units.push(u); sh.live.push(u);
     }
     if (t.owner !== 'player' && (t.captain || t.champion) && g.S.act >= 2) {
@@ -223,6 +225,10 @@ export class Conquest {
     // the banner changes colour; garrisons are rebuilt
     if (sh.live) { sh.live.forEach(u => { if (u.alive && u.state !== 'dead') u.remove(); }); g.units = g.units.filter(u => u.alive); sh.live = null; }
     this.refreshFlags();
+    // losing land makes a house angry: its neighbouring strongholds call up more men
+    if (house === 'player' && g.S.act >= 2) {
+      for (const n of ADJ[id] || []) { const tt = this.T[n]; if (tt && this.hostileHouses('player', tt.owner) && !this.sh[n].live) tt.garrison = Math.min(14, tt.garrison + 2); }
+    }
     g.onCapture(id, prev, house);
   }
 
@@ -243,9 +249,12 @@ export class Conquest {
     const houses = Object.keys(HOUSES).filter(h => h !== 'player' && h !== 'wild');
     for (const h of houses) {
       const mine = this.owned(h);
-      for (const id of mine) { const t = this.T[id]; if (t.garrison < 10 && !this.sh[id].live) t.garrison += 1; }
+      const cap = g.S.act >= 4 ? 13 : g.S.act >= 3 ? 11 : 10;
+      for (const id of mine) { const t = this.T[id]; if (t.garrison < cap && !this.sh[id].live) t.garrison += g.S.act >= 4 ? 2 : 1; }
     }
-    // at most two new war bands per tick across the whole island
+    // a few war bands per tick across the island; more as your realm grows
+    const lands = this.owned('player').length;
+    const maxBands = 2 + Math.floor(lands / 6) + (g.S.act >= 4 ? 1 : 0);
     const options = [];
     for (const h of houses) {
       if (this.bands.filter(b => b.house === h).length) continue;
@@ -258,14 +267,14 @@ export class Conquest {
           const def = tt.garrison * (1 + 0.3 * tt.fort);
           const vsPlayer = tt.owner === 'player';
           if (vsPlayer && g.S.act < 2) continue;
-          if (t.garrison - 2 > def * (vsPlayer ? 1.1 : 1.25)) options.push({ h, from: id, to: n, score: (t.garrison - def) + (vsPlayer ? 3 : 0) + Math.random() * 3 });
+          if (t.garrison - 2 > def * (vsPlayer ? (g.S.act >= 3 ? 0.9 : 1.1) : 1.25)) options.push({ h, from: id, to: n, score: (t.garrison - def) + (vsPlayer ? 3 + lands * 0.4 : 0) + Math.random() * 3 });
         }
       }
     }
     options.sort((a, b) => b.score - a.score);
     const used = new Set();
     for (const o of options) {
-      if (used.has(o.h) || used.size >= 2) continue;
+      if (used.has(o.h) || used.size >= maxBands) continue;
       used.add(o.h);
       this.launch(o.h, o.from, o.to);
     }
@@ -286,7 +295,7 @@ export class Conquest {
     const near = p && Math.hypot(p.x - b.x, p.z - b.z) < SPAWN_R;
     if (near && !b.units) {
       b.units = [];
-      const n = Math.min(b.size, 8);
+      const n = Math.min(b.size, g.S.act >= 4 ? 10 : 8);
       for (let i = 0; i < n; i++) {
         const u = new Unit(g, i === 0 && b.size >= 6 ? 'captain' : this.guardKind(b.house, i + 3), { team: b.house, x: b.x + (i % 3 - 1) * 2, z: b.z + Math.floor(i / 3) * 2, color: houseColor(b.house), band: b, slot: i });
         g.units.push(u); b.units.push(u);

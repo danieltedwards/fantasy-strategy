@@ -254,7 +254,7 @@ export class UI {
     const up = [
       ['sword', 'Weapon forging', 'More damage with every weapon'], ['armor', 'Armour', '+20 health'], ['shield', 'Shield', '+20 stamina, stronger blocks'], ['boots', 'Riding boots', 'Faster on your feet']
     ];
-    const cost = k => g.price(40 * (st[k] + 1));
+    const cost = k => g.price(g.smithBase(st[k]));
     const sh = this.panel(`
       <button class="close" aria-label="Close">✕</button>
       <p class="eyebrow">Your banner</p>
@@ -273,7 +273,7 @@ export class UI {
       <p class="eyebrow">Smithy</p><div class="grid">${up.map(([k, n, d]) => `<button class="tile" data-u="${k}" ${st[k] >= 5 || S.gold < cost(k) ? 'disabled' : ''}><b>${n} ${'★'.repeat(st[k])}${'☆'.repeat(5 - st[k])}</b><small>${st[k] >= 5 ? 'Mastered' : `${cost(k)} gold · ${d}`}</small></button>`).join('')}</div>` : '<p class="sub">A smithy stands at your first holding and at every great castle you hold.</p>'}
     `, 'muster');
     sh.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { g.musterAction(id, b.dataset.a); this.openMuster(id); });
-    sh.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { g.upgrade(b.dataset.u, 40 * (st[b.dataset.u] + 1)); this.openMuster(id); });
+    sh.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { g.upgrade(b.dataset.u, g.smithBase(st[b.dataset.u])); this.openMuster(id); });
     sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const k = b.dataset.w; if (S.weapons.includes(k)) g.equip(k); else g.buyWeapon(k); this.openMuster(id); });
   }
 

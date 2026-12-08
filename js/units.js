@@ -39,7 +39,10 @@ export class Unit {
     this.x = opts.x ?? 0; this.z = opts.z ?? 0;
     if (!opts.noNudge) { const f = freeSpot(this.x, this.z, 0.5); this.x = f.x; this.z = f.z; }
     this.face = opts.face ?? 0;
-    this.max = Math.round(this.cfg.hp * (opts.hpMul ?? 1));
+    // house soldiers grow tougher as the war goes on and as your realm grows
+    const es = game.enemyScale ? game.enemyScale(this.team) : 1;
+    if (es !== 1 && this.cfg.dmg) this.cfg.dmg = this.cfg.dmg * (1 + (es - 1) * 0.75);
+    this.max = Math.round(this.cfg.hp * (opts.hpMul ?? 1) * es);
     this.hp = this.max;
     this.state = 'idle'; this.t = 0; this.cd = Math.random();
     this.home = opts.home ?? null;          // { x, z, r }: guards stay near home

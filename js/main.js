@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN } from './terrain.js';
 import { Player, Unit, FX, WEAPONS } from './units.js';
 import { makeEnvironment } from './rig.js';
-import { Conquest, HOUSES, HOLDING, houseColor } from './conquest.js';
+import { Conquest, HOUSES, HOLDING, BLOCS, houseColor } from './conquest.js';
 import { Story, RANKS } from './story.js';
 import { UI } from './ui.js';
 import { World } from './world.js';
@@ -129,7 +129,7 @@ class Game {
     this.units.push(this.player);
     this.setPatronLook();
     this.applyStats(true);
-    if (S.act >= 4) { world.crownOpen = true; this.terrainFx.glow.intensity = 4; }
+    if (S.quest === 'wyrm' || S.flags.crownOpen) { world.crownOpen = true; this.terrainFx.glow.intensity = 4; }
     this.conquest.restoreBands(S.bands);
     for (let i = 0; i < (S.followers || 0); i++) this.addFollower(true);
     if (S.quest === 'start' && !S.pos) this.story.begin('start'); else this.story.resume();
@@ -154,6 +154,14 @@ class Game {
     return this.conquest.hostileHouses(ta, tb);
   }
   playerColor() { return PLAYER_COLOR; }
+  // how hard house troops hit and how much they take, by act and by how much of the island you hold
+  enemyScale(team) {
+    const S = this.S;
+    if (!S || S.act < 2 || !HOUSES[team] || team === 'player' || team === 'wild') return 1;
+    const base = { 2: 1, 3: 1.2, 4: 1.45 }[S.act] ?? 1.6;
+    return base + this.conquest.owned('player').length * 0.025;
+  }
+  smithBase(lvl) { return Math.round(55 * Math.pow(lvl + 1, 1.6) / 5) * 5; }
   holdingId() { return this.S.patron ? HOLDING[this.S.patron] : null; }
   championName(h) { return CHAMPIONS[h] || 'Champion'; }
   setPatronLook() { this.player.setLook(PLAYER_COLOR, this.S.patron ? houseColor(this.S.patron) : 0xd6aa4a); }
@@ -271,8 +279,13 @@ class Game {
     if (this.story.onPlayerDown()) return;
     const S = this.S;
     this.pauseWorld(true);
-    const lost = Math.floor(S.gold * 0.2);
+    const lost = Math.floor(S.gold * 0.25);
     S.gold -= lost;
+    // half your company scatters when you fall
+    const fl = this.followers();
+    const gone = Math.ceil(fl.length / 2);
+    fl.slice(0, gone).forEach(u => u.remove());
+    this.units = this.units.filter(u => u.alive);
     setTimeout(() => {
       const mine = this.conquest.owned('player');
       let best = siteById.brackwater;
@@ -280,7 +293,7 @@ class Game {
       this.player.state = 'idle'; this.player.rig.rotation.x = 0; this.applyStats(true);
       this.placePlayer(best.x, best.z + 8);
       this.pauseWorld(false);
-      this.ui.toast(`You wake at ${best.name}. You lost ${lost} gold.`);
+      this.ui.toast(`You wake at ${best.name}. You lost ${lost} gold${gone ? ` and ${gone} of your men scattered` : ''}.`);
     }, 1400);
     this.ui.banner('You have fallen');
     this.audio.play('lost');
@@ -544,7 +557,13 @@ function freshFor(name) {
   S.terr[HOLDING[patron]] = { owner: 'player', garrison: 5, fort: 0 };
   const h = siteById[HOLDING[patron]]; S.pos = { x: h.x, z: h.z + 10 };
   if (jump === 'act3' || jump === 'act4') { S.act = 3; S.rank = 2; S.quest = 'seats'; S.stats.level = 9; S.stats.sword = 3; S.stats.armor = 3; }
-  if (jump === 'act4') { S.act = 4; S.rank = 3; S.quest = 'wyrm'; S.stats.level = 14; S.stats.sword = 5; S.stats.armor = 5; S.stats.shield = 4; S.pos = { x: CROWN.x, z: CROWN.z + 60 }; }
+  if (jump === 'act4') {
+    // the Broken Oath: every rival land already taken
+    Object.assign(S, { act: 3, rank: 3, quest: 'dominion', gold: 900 }); Object.assign(S.stats, { level: 13, sword: 3, armor: 3, shield: 2 });
+    const bl = BLOCS[patron][0];
+    for (const id of Object.keys(S.terr)) if (!bl.includes(S.terr[id].owner)) S.terr[id] = { owner: 'player', garrison: 4, fort: 0 };
+  }
+  if (jump === 'act5') { S.act = 5; S.rank = 3; S.quest = 'wyrm'; S.flags.betrayed = true; S.flags.crownOpen = true; S.stats.level = 14; S.stats.sword = 5; S.stats.armor = 5; S.stats.shield = 4; S.pos = { x: CROWN.x, z: CROWN.z + 60 }; }
   return S;
 }
 function goLandscape() {

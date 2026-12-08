@@ -361,33 +361,77 @@ export class Story {
     }
   }
   enter_dominion() { this.data = {}; }
+  // lands still held by houses you are at war with
+  rivalLands() { const g = this.game; return Object.keys(this.S.terr).filter(id => this.S.terr[id].owner !== 'player' && g.conquest.hostileHouses('player', this.S.terr[id].owner)); }
+  nearestOf(ids) { const p = this.game.player; return ids.slice().sort((a, b) => Math.hypot(siteById[a].x - p.x, siteById[a].z - p.z) - Math.hypot(siteById[b].x - p.x, siteById[b].z - p.z))[0]; }
   obj_dominion() {
-    const n = this.game.conquest.owned('player').length;
-    const g = this.game, p = g.player;
-    const options = Object.keys(this.S.terr).filter(id => this.S.terr[id].owner !== 'player' && g.conquest.hostileHouses('player', this.S.terr[id].owner));
-    options.sort((a, b) => Math.hypot(siteById[a].x - p.x, siteById[a].z - p.z) - Math.hypot(siteById[b].x - p.x, siteById[b].z - p.z));
-    return { text: `Rule Hallowmere: hold 12 lands (${n}/12)`, at: options[0] ? siteById[options[0]] : null };
+    const left = this.rivalLands();
+    return { text: `Break the rival houses: ${left.length} of their lands left`, at: left.length ? siteById[this.nearestOf(left)] : null };
   }
   update_dominion() {
     const g = this.game;
-    if (g.conquest.owned('player').length >= 12 && !this.data.busy) {
+    if (!this.rivalLands().length && !this.data.busy) {
       this.data.busy = true;
-      this.S.act = 4;
-      g.ui.caption(['The ground shakes.', 'For the first time in three hundred years, fire pours from the Crownfell.', 'The six houses are broken. The chains are broken. The Hollow Wyrm wakes.']).then(() => {
-        this.begin('wyrm');
-      });
+      g.chron('Broke the rival houses of Hallowmere.');
+      this.begin('oath');
     }
   }
 
-  // ================================================================ ACT IV
+  // ================================================================ ACT IV: the Broken Oath
+  async enter_oath() {
+    const g = this.game, S = this.S, P = S.patron;
+    this.data = {};
+    if (S.flags.betrayed) return;
+    this.data.busy = true;
+    S.act = 4;
+    await g.ui.caption(['A rider comes under a white flag, wearing your own patron\'s colours.']);
+    await this.say([
+      { who: PATRON_NAME[P], text: `You have grown too strong, ${S.name}. A realm cannot have two masters.` },
+      { who: PATRON_NAME[P], text: 'Give your lands back to the crown, or every house on the island will take them from you.' },
+      { who: 'Ser Edric', text: 'They\'ve closed the roads. Every banner on Hallowmere is against us now.' }
+    ]);
+    S.flags.betrayed = true;
+    // your old allies dig in: full garrisons and champions back on their walls
+    for (const [id, t] of Object.entries(S.terr)) {
+      if (t.owner === 'player') continue;
+      t.garrison = Math.max(t.garrison, siteById[id].seat ? 11 : 8) + 2;
+      if (siteById[id].seat) t.champion = true; else t.captain = true;
+      const sh = g.conquest.sh[id];
+      if (sh.live) { g.conquest.despawnGarrison(id); g.conquest.spawnGarrison(id); }
+    }
+    g.ui.dirty = true;
+    g.ui.banner('The Broken Oath');
+    g.chron(`${PATRON_NAME[P]} broke faith. Every house rose against you.`);
+    this.data.busy = false;
+  }
+  obj_oath() {
+    if (!this.S.flags.betrayed) return null;
+    const total = Object.keys(this.S.terr).length, n = this.game.conquest.owned('player').length;
+    const left = Object.keys(this.S.terr).filter(id => this.S.terr[id].owner !== 'player');
+    return { text: `Take all of Hallowmere: ${n}/${total} lands`, at: left.length ? siteById[this.nearestOf(left)] : null };
+  }
+  update_oath() {
+    const g = this.game, S = this.S;
+    if (!S.flags.betrayed || this.data.busy) return;
+    if (g.conquest.owned('player').length >= Object.keys(S.terr).length) {
+      this.data.busy = true;
+      S.act = 5;
+      g.chron('Held every land on Hallowmere.');
+      g.ui.caption(['Every banner on Hallowmere is yours.', 'Then the ground shakes.', 'For the first time in three hundred years, fire pours from the Crownfell.', 'The Hollow Wyrm wakes.']).then(() => this.begin('wyrm'));
+    }
+  }
+
+  // ================================================================ ACT V
   enter_wyrm() {
-    world.crownOpen = true;
+    world.crownOpen = true; this.S.flags.crownOpen = true;
+    if (this.S.stats.sword < 4) setTimeout(() => this.game.ui.hint('Ser Edric: "Its hide turns cheap steel. Forge your weapon at a smithy (4 stars or more) before you climb."', 7), 2500);
     this.game.terrainFx.glow.intensity = 4;
     this.data = { stage: 'climb' };
     this.game.ui.banner('The Crownfell is open');
   }
   obj_wyrm() {
-    if (this.data.stage === 'climb') return { text: 'Climb the Crownfell. Face the Hollow Wyrm.', at: CROWN };
+    const sw = this.S.stats.sword;
+    if (this.data.stage === 'climb') return { text: sw < 4 ? `Forge your blade (★${sw}, need ★4+), then face the Wyrm` : 'Climb the Crownfell. Face the Hollow Wyrm.', at: CROWN };
     return { text: 'Slay the Hollow Wyrm', at: this.data.boss && this.data.boss.alive ? this.data.boss : null };
   }
   update_wyrm(dt) {
@@ -403,7 +447,7 @@ export class Story {
         g.player.hp = g.player.max; g.player.state = 'idle'; g.player.rig.rotation.x = 0;
         const s = spotNear(CROWN.x, CROWN.z, 22, Math.PI);
         g.placePlayer(s.x, s.z);
-        d.boss.hp = Math.min(d.boss.max, d.boss.hp + d.boss.max * 0.15);
+        d.boss.hp = Math.min(d.boss.max, d.boss.hp + d.boss.max * 0.35);
         g.ui.toast('You are thrown down the slope. Get up. Again.');
         return true;
       };
@@ -428,8 +472,8 @@ export class Story {
 class Wyrm {
   constructor(game, cx, cz) {
     this.game = game; this.team = 'wyrm'; this.kind = 'wyrm'; this.name = 'The Hollow Wyrm';
-    this.cfg = { scale: 2.4, boss: true, hp: 1400 };
-    this.max = this.hp = 1400;
+    this.cfg = { scale: 2.4, boss: true, hp: 2600 };
+    this.max = this.hp = 2600;
     this.cx = cx; this.cz = cz;
     this.a = 0; this.x = cx + 9; this.z = cz;
     this.alive = true; this.state = 'idle'; this.t = 2; this.kb = { x: 0, z: 0 };
@@ -445,7 +489,9 @@ class Wyrm {
     if (this.state === 'dead') return false;
     const g = this.game;
     const stuck = this.state === 'stuck';
-    dmg = Math.round(dmg * (stuck ? 2 : 0.6));
+    // only well-forged steel bites through its hide
+    const gear = 0.3 + 0.14 * Math.min(5, g.S.stats.sword);
+    dmg = Math.round(dmg * (stuck ? 2 : 0.6) * gear);
     this.hp -= dmg;
     g.fx.text(this.x, 6, this.z, String(dmg), stuck ? '#ffd24a' : '#ffffff', stuck ? 1.4 : 1);
     g.fx.burst(this.x, 3, this.z, 0xff6a2a, 8);
@@ -477,7 +523,8 @@ class Wyrm {
         if (r < 0.4) { this.state = 'aimLunge'; this.t = phase2 ? 0.8 : 1.1; this.lungeDir = toP; }
         else if (r < 0.72) { this.state = 'aimBreath'; this.t = 1.0; this.breathDir = toP; }
         else { this.state = 'rain'; this.t = 1.3; this.dropRain(phase2 ? 8 : 5); }
-        if (phase2 && !this.summoned) { this.summoned = true; for (let i = 0; i < 3; i++) { const u = new Unit(g, 'wyrmling', { team: 'wyrm', x: this.cx + Math.cos(i * 2) * 12, z: this.cz + Math.sin(i * 2) * 12 }); g.units.push(u); } g.ui.banner('The Wyrm calls its kindled!'); }
+        const wave = this.hp < this.max * 0.2 ? 2 : phase2 ? 1 : 0;
+        if (wave > (this.summoned || 0)) { this.summoned = wave; for (let i = 0; i < 5; i++) { const u = new Unit(g, 'wyrmling', { team: 'wyrm', x: this.cx + Math.cos(i * 1.25) * 12, z: this.cz + Math.sin(i * 1.25) * 12 }); g.units.push(u); } g.ui.banner('The Wyrm calls its kindled!'); }
       }
     } else if (this.state === 'aimLunge') {
       this.lungeDir = this.lungeDir + Math.max(-dt, Math.min(dt, ((toP - this.lungeDir + Math.PI * 3) % (Math.PI * 2)) - Math.PI));
@@ -487,7 +534,7 @@ class Wyrm {
       const sp = 52;
       const nx = this.x + Math.sin(this.lungeDir) * sp * dt, nz = this.z + Math.cos(this.lungeDir) * sp * dt;
       if (Math.hypot(nx - this.cx, nz - this.cz) < 24) { this.x = nx; this.z = nz; }
-      if (!this.hitThis && this.dist(p) < 4) { this.hitThis = true; p.hurt(30, this, true); }
+      if (!this.hitThis && this.dist(p) < 4) { this.hitThis = true; p.hurt(42, this, true); }
       if (this.t <= 0) { this.state = 'stuck'; this.t = phase2 ? 1.4 : 2.0; g.shake(0.5); g.fx.ring(this.x, this.z, 5, 0xff7a3a); g.ui.hint('Its head is stuck in the rock! Strike now!', 2); }
     } else if (this.state === 'stuck') {
       if (this.t <= 0) { this.state = 'idle'; this.t = phase2 ? 1.2 : 1.8; }
@@ -499,7 +546,7 @@ class Wyrm {
       if (Math.random() < 0.7) { const r = Math.random() * 18; g.fx.burst(this.x + Math.sin(this.breathDir) * r, 1.5, this.z + Math.cos(this.breathDir) * r, Math.random() < 0.5 ? 0xff6a1a : 0xffc04a, 2); }
       const dx = p.x - this.x, dz = p.z - this.z;
       const along = dx * Math.sin(this.breathDir) + dz * Math.cos(this.breathDir), across = Math.abs(dx * Math.cos(this.breathDir) - dz * Math.sin(this.breathDir));
-      if (along > 0 && along < 20 && across < 4.5 && p.state !== 'roll') { this.burnT = (this.burnT || 0) - dt; if (this.burnT <= 0) { this.burnT = 0.3; p.hurt(phase2 ? 9 : 7, null); } }
+      if (along > 0 && along < 20 && across < 4.5 && p.state !== 'roll') { this.burnT = (this.burnT || 0) - dt; if (this.burnT <= 0) { this.burnT = 0.3; p.hurt(phase2 ? 13 : 10, null); } }
       if (this.t <= 0) { this.state = 'idle'; this.t = 1.6; this.hidTele(); }
     } else if (this.state === 'rain') {
       if (this.t <= 0) { this.landRain(); this.state = 'idle'; this.t = 1.4; }
@@ -540,7 +587,7 @@ class Wyrm {
     const g = this.game, p = g.player;
     for (const c of this.circles) {
       g.fx.burst(c.x, 1, c.z, 0xff7a1a, 10); g.fx.ring(c.x, c.z, 3, 0xffa040);
-      if (Math.hypot(p.x - c.x, p.z - c.z) < 2.8) p.hurt(22, null, true);
+      if (Math.hypot(p.x - c.x, p.z - c.z) < 2.8) p.hurt(30, null, true);
       g.scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose();
     }
     g.shake(0.4); g.audio.play('slam');
