@@ -513,6 +513,8 @@ export class Skarrow {
     }
   }
   despawnFort(f) {
+    // don't leave a fort leader's health bar on screen after riding away
+    const g = this.game; if (g.ui.boss && f.live.includes(g.ui.boss)) g.ui.bossBar(null);
     f.live.forEach(u => { if (u.alive) u.remove(); });
     this.game.units = this.game.units.filter(u => u.alive);
     f.live = null; f.totem = null;
