@@ -1,6 +1,6 @@
 // Oathbound — boot, game state, the main loop, camera, saving.
 import * as THREE from 'three';
-import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN } from './terrain.js';
+import { buildTerrain, heightAt, walkable, siteById, SITES, world, CROWN, SK_LANDING } from './terrain.js';
 import { Player, Unit, FX, WEAPONS } from './units.js';
 import { makeEnvironment } from './rig.js';
 import { Conquest, HOUSES, HOLDING, BLOCS, houseColor } from './conquest.js';
@@ -8,6 +8,7 @@ import { BUILDINGS, bl } from './town.js';
 import { Story, RANKS } from './story.js';
 import { UI } from './ui.js';
 import { World } from './world.js';
+import { Skarrow } from './isle.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 
@@ -123,6 +124,7 @@ class Game {
     this.lastRank = S.rank;
     this.conquest = new Conquest(this);
     this.world = new World(this);
+    this.skarrow = new Skarrow(this);
     this.story = new Story(this);
     this.ui = new UI(this);
     this.conquest.refreshFlags();
@@ -134,6 +136,7 @@ class Game {
     if (S.quest === 'wyrm' || S.flags.crownOpen) { world.crownOpen = true; this.terrainFx.glow.intensity = 4; }
     this.conquest.restoreBands(S.bands);
     (S.company || Array(S.followers || 0).fill('man')).forEach(k => this.addFollower(true, k));
+    if (S.act >= 6) this.skarrow.setupShips();
     if (S.quest === 'start' && !S.pos) this.story.begin('start'); else this.story.resume();
     document.getElementById('hud').hidden = false;
     document.getElementById('touch').hidden = !this.touch;
@@ -290,6 +293,7 @@ class Game {
       this.S.kills = (this.S.kills || 0) + 1;
     }
     if (u.isLeader && u.terr) { const t = this.S.terr[u.terr]; if (t) { if (u.kind === 'champion') { t.champion = false; this.ui.banner(`${u.name} has fallen!`); } else t.captain = false; } }
+    if (this.skarrow) this.skarrow.onKill(u);
     this.story.onKill(u);
   }
   onYield(u) { this.story.onYield(u); }
@@ -307,7 +311,10 @@ class Game {
     setTimeout(() => {
       const mine = this.conquest.owned('player');
       let best = siteById.brackwater;
-      if (mine.length) best = mine.map(id => siteById[id]).sort((a, b) => Math.hypot(a.x - this.player.x, a.z - this.player.z) - Math.hypot(b.x - this.player.x, b.z - this.player.z))[0];
+      if (this.player.z < -300) {
+        const sk = this.skarrow, camps = sk.forts.filter(f => sk.st.broken[f.id]).map(f => ({ name: f.name, x: f.x, z: f.z - 6 }));
+        best = [{ name: 'the landing', x: sk.landing.land.x, z: sk.landing.land.z - 8 }, ...camps].sort((a, b) => Math.hypot(a.x - this.player.x, a.z - this.player.z) - Math.hypot(b.x - this.player.x, b.z - this.player.z))[0];
+      } else if (mine.length) best = mine.map(id => siteById[id]).sort((a, b) => Math.hypot(a.x - this.player.x, a.z - this.player.z) - Math.hypot(b.x - this.player.x, b.z - this.player.z))[0];
       this.player.state = 'idle'; this.player.rig.rotation.x = 0; this.applyStats(true);
       this.placePlayer(best.x, best.z + 8);
       this.pauseWorld(false);
@@ -450,6 +457,7 @@ class Game {
       this.updateArrows(dt);
       this.conquest.update(dt);
       this.world.update(dt);
+      this.skarrow.update(dt);
       this.story.update(dt);
       this.nearInteract = this.findInteract();
       if (inp.usePressed && this.nearInteract) this.nearInteract.use();
@@ -469,9 +477,9 @@ class Game {
   separate() {
     const us = this.units;
     for (let i = 0; i < us.length; i++) {
-      const a = us[i]; if (a.state === 'dead' || a.cfg.dummy || a.kind === 'wyrm') continue;
+      const a = us[i]; if (a.state === 'dead' || a.cfg.dummy || a.cfg.static || a.kind === 'wyrm') continue;
       for (let j = i + 1; j < us.length; j++) {
-        const b = us[j]; if (b.state === 'dead' || b.cfg.dummy || b.kind === 'wyrm') continue;
+        const b = us[j]; if (b.state === 'dead' || b.cfg.dummy || b.cfg.static || b.kind === 'wyrm') continue;
         const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
         const min = 0.75 * ((a.cfg.scale || 1) + (b.cfg.scale || 1));
         if (d > 0 && d < min) {
@@ -495,7 +503,10 @@ class Game {
       return;
     }
     const p = this.player;
-    const z = this.camZoom * (this.vw < this.vh ? 1.25 : 1);
+    // pull back smoothly when something huge is in the fight, so you can see it whole
+    const big = this.ui && this.ui.boss && this.ui.boss.alive && this.ui.boss.cfg.scale >= 2.4 && Math.hypot(this.ui.boss.x - p.x, this.ui.boss.z - p.z) < 40;
+    this.bossPull = (this.bossPull || 1) + ((big ? 1.55 : 1) - (this.bossPull || 1)) * Math.min(1, dt * 1.5);
+    const z = this.camZoom * (this.vw < this.vh ? 1.25 : 1) * this.bossPull;
     const near = this.camMode === 'near';
     const fogN = Math.round((near ? 85 : 70) * z), fogF = Math.round((near ? 230 : 165) * z);
     if (this.scene.fog.near !== fogN) { this.scene.fog.near = fogN; this.scene.fog.far = fogF; cam.far = near ? 480 : 420; cam.updateProjectionMatrix(); }
@@ -606,6 +617,12 @@ function freshFor(name) {
     for (const id of Object.keys(S.terr)) if (!bl.includes(S.terr[id].owner)) S.terr[id] = { owner: 'player', garrison: 4, fort: 0 };
   }
   if (jump === 'act5') { S.act = 5; S.rank = 3; S.quest = 'wyrm'; S.flags.betrayed = true; S.flags.crownOpen = true; S.stats.level = 14; S.stats.sword = 5; S.stats.armor = 5; S.stats.shield = 4; S.pos = { x: CROWN.x, z: CROWN.z + 60 }; }
+  if (jump === 'act6' || jump === 'skarrow') {
+    Object.assign(S, { act: 6, rank: 4, quest: jump === 'act6' ? 'voyage' : 'isle', gold: 1500 }); S.flags.betrayed = true; S.flags.crownOpen = true;
+    Object.assign(S.stats, { level: 20, sword: 5, armor: 5, shield: 4, boots: 3 });
+    for (const id of Object.keys(S.terr)) S.terr[id] = { owner: 'player', garrison: 6, fort: 1 };
+    if (jump === 'skarrow') { S.flags.onIsle = true; S.pos = { x: SK_LANDING.x, z: SK_LANDING.z - 8 }; }
+  }
   return S;
 }
 function goLandscape() {

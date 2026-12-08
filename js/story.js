@@ -6,6 +6,8 @@ import { siteById, heightAt, walkable, world, CROWN } from './terrain.js';
 import { Unit } from './units.js';
 import { makeCarriage, makeArenaFence, makeWyrm, makeChain, mat } from './models.js';
 import { HOLDING, TARGET, HOUSES } from './conquest.js';
+import { Matriarch } from './isle.js';
+import { SK_FORTS, SK_THRONE, THRONE_R } from './terrain.js';
 
 export const RANKS = ['Squire', 'Knight', 'Lord', 'Warlord', 'King'];
 const PATRON_NAME = { halloran: 'Princess Maud', thorne: 'Lord Garrick', corvane: 'Lady Isolde' };
@@ -456,14 +458,89 @@ export class Story {
       d.busy = true;
       g.ui.bossBar(null);
       this.S.rank = 4;
+      this.afterWyrm();
+    }
+  }
+  async afterWyrm() {
+    const g = this.game, S = this.S;
+    g.chron('Slew the Hollow Wyrm and was crowned ruler of Hallowmere.');
+    await g.ui.caption(['The Hollow Wyrm falls into the fire it came from.', `The houses of Hallowmere kneel to ${S.name}, Wyrmslayer.`, 'But as it dies, its last flame streams north, over the sea, toward Skarrow.']);
+    S.act = 6;
+    await this.say([
+      { who: 'Ser Edric', text: 'Skarrow. The isle no ship comes back from.' },
+      { who: 'Ser Edric', text: 'Something called that beast awake. Whatever it is, it is still calling.' }
+    ]);
+    g.ui.banner(`King ${S.name}`);
+    this.begin('voyage');
+  }
+
+  // ================================================================ ACT VI: Skarrow
+  enter_voyage() {
+    const g = this.game;
+    this.data = {};
+    g.skarrow.setupShips();
+    if (!this.S.flags.voyageHint) { this.S.flags.voyageHint = true; g.ui.hint(`A longship waits at ${g.skarrow.home.name}. Walk onto the pier and press F (USE) to sail.`, 6); }
+  }
+  obj_voyage() { const h = this.game.skarrow.home; return h ? { text: `Take ship north from ${h.name}`, at: h.land } : null; }
+  async enter_isle() {
+    const g = this.game, S = this.S;
+    this.data = {};
+    g.skarrow.setupShips();
+    if (S.flags.isleIntro) return;
+    S.flags.isleIntro = true;
+    g.ui.banner('Skarrow');
+    await this.say([
+      { who: 'Ser Edric', text: 'Three forts, three fires. Those totems are feeding something up on that mountain.' },
+      { who: 'Ser Edric', text: 'Break them, and we go up. Mind the cold. There\'s no banner here to rest by.' }
+    ]);
+  }
+  obj_isle() {
+    const sk = this.game.skarrow, p = this.game.player;
+    const left = sk.forts.filter(f => !sk.st.broken[f.id]).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    return { text: `Break the Ember Totems of Skarrow (${3 - left.length}/3)`, at: left[0] || null };
+  }
+  update_isle() {
+    const g = this.game;
+    if (g.skarrow.broken() >= 3 && !this.data.busy) {
+      this.data.busy = true;
+      g.ui.caption(['The last totem shatters.', 'Up on the mountain, something vast unfolds its wings.']).then(() => this.begin('throne'));
+    }
+  }
+  enter_throne() { this.data = { stage: 'climb' }; this.game.skarrow.setupShips(); }
+  obj_throne() {
+    const d = this.data, sw = this.S.stats.sword;
+    if (d.stage === 'climb') return { text: sw < 5 ? `Climb the Cinder Throne (blade ★${sw}: forge it to ★5 if you can)` : 'Climb the Cinder Throne', at: SK_THRONE };
+    return { text: 'Slay the Ashen Matriarch', at: d.boss && d.boss.alive ? d.boss : null };
+  }
+  update_throne() {
+    const g = this.game, d = this.data, p = g.player;
+    if (d.stage === 'climb' && Math.hypot(p.x - SK_THRONE.x, p.z - SK_THRONE.z) < THRONE_R + 2) {
+      d.stage = 'fight';
+      d.boss = new Matriarch(g, SK_THRONE.x, SK_THRONE.z);
+      g.units.push(d.boss);
+      g.ui.bossBar(d.boss);
+      g.ui.banner('THE ASHEN MATRIARCH');
+      g.audio.play('roar');
+      d.onDown = () => {
+        g.player.hp = g.player.max; g.player.state = 'idle'; g.player.rig.rotation.x = 0;
+        const a = Math.atan2(p.x - SK_THRONE.x, p.z - SK_THRONE.z);
+        g.placePlayer(SK_THRONE.x + Math.sin(a) * (THRONE_R + 6), SK_THRONE.z + Math.cos(a) * (THRONE_R + 6));
+        d.boss.hp = Math.min(d.boss.max, d.boss.hp + d.boss.max * 0.3);
+        g.ui.toast('You are flung from the caldera. Climb back. Again.');
+        return true;
+      };
+    }
+    if (d.stage === 'fight' && d.boss && d.boss.state === 'dead' && !d.busy) {
+      d.busy = true;
+      g.ui.bossBar(null);
+      g.chron('Slew the Ashen Matriarch on the Cinder Throne.');
       this.ending();
     }
   }
   async ending() {
     const g = this.game, S = this.S;
     const vow = { mercy: 'You open the granaries and pardon the defeated houses. They call you the Gentle King, and the island has its first long peace in a generation.', glory: 'Your name is carved over every gate on the island. Songs of the Wyrmslayer are sung in six dialects, and none of them are quite true.', truth: 'You put House Ostry on trial before all the island, and the truth about the Feast of Embers is written down at last.' }[S.vow];
-    await g.ui.caption(['The Hollow Wyrm falls into the fire it came from.', `The houses of Hallowmere kneel to ${S.name}, Wyrmslayer.`, vow]);
-    g.chron('Slew the Hollow Wyrm and was crowned ruler of Hallowmere.');
+    await g.ui.caption(['The Ashen Matriarch falls, and the fires of Skarrow go out one by one.', `No wyrm will wake again. Two isles kneel to ${S.name}.`, vow]);
     g.ui.ending();
   }
 }

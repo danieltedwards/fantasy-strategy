@@ -1,6 +1,6 @@
 // Oathbound — HUD, minimap, war map, dialogs, menus.
 import * as THREE from 'three';
-import { SITES, siteById, paintIslandHD, W, D, CROWN } from './terrain.js';
+import { SITES, siteById, paintIslandHD, W, D, CROWN, SKARROW, SK_FORTS, SK_THRONE, paintSkarrow } from './terrain.js';
 import { HOUSES, houseColor } from './conquest.js';
 import { RANKS } from './story.js';
 import { WEAPONS } from './units.js';
@@ -168,12 +168,34 @@ export class UI {
 
   drawMini() {
     const c = this.mctx;
-    if (this.dirty) this.paintIsle();
     const w = this.mini.width, h = this.mini.height;
+    if (this.game.player.z < -300) return this.drawSkarrowMini(c, w, h);
+    if (this.dirty) this.paintIsle();
     c.clearRect(0, 0, w, h);
     c.imageSmoothingEnabled = true;
     c.drawImage(this.isle, 0, 0, w, h);
     this.drawLayer(c, w, h, false);
+  }
+
+  // on Skarrow the minimap shows the cold isle, its forts and the Cinder Throne
+  drawSkarrowMini(c, w, h) {
+    const g = this.game, p = g.player, k = 0.8;
+    if (!this.skImg) { this.skImg = document.createElement('canvas'); this.skImg.width = 150; this.skImg.height = 145; paintSkarrow(this.skImg.getContext('2d'), 150, 145); }
+    const X = x => (x - SKARROW.x0) / SKARROW.W * w, Z = z => (z - SKARROW.z0) / SKARROW.D * h;
+    c.clearRect(0, 0, w, h); c.drawImage(this.skImg, 0, 0, w, h);
+    const st = (g.S.isle && g.S.isle.broken) || {};
+    c.font = `${Math.round(9 * k)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const f of SK_FORTS) {
+      c.fillStyle = st[f.id] ? 'rgba(80,70,60,.8)' : '#c0401a'; c.strokeStyle = '#f4ead0'; c.lineWidth = 1;
+      c.beginPath(); c.arc(X(f.x), Z(f.z), 5 * k, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#fff'; c.fillText(st[f.id] ? '✓' : '♦', X(f.x), Z(f.z) + 0.5);
+    }
+    const obj = g.story.objective();
+    if (obj && obj.at && obj.at.x !== undefined && obj.at.z < -300) { const r = (6 + Math.sin(g.time * 5) * 1.2) * k; c.strokeStyle = '#ffd24a'; c.lineWidth = 2 * k; c.beginPath(); c.arc(X(obj.at.x), Z(obj.at.z), r, 0, 7); c.stroke(); }
+    c.save(); c.translate(X(p.x), Z(p.z)); c.rotate(-p.face + Math.PI);
+    c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, -6 * k); c.lineTo(4 * k, 4 * k); c.lineTo(0, 2 * k); c.lineTo(-4 * k, 4 * k); c.closePath(); c.fill(); c.stroke();
+    c.restore();
   }
 
   // ---------------------------------------------------------------- messages
@@ -449,7 +471,7 @@ export class UI {
     const mins = Math.round((S.playTime || 0) / 60);
     this.panel(`
       <p class="eyebrow">The end</p>
-      <h2>${esc(S.name)} the Wyrmslayer</h2>
+      <h2>${esc(S.name)}, King of Two Isles</h2>
       <ol class="chron">${(S.chron || []).map(l => `<li>${esc(l)}</li>`).join('')}</ol>
       <p class="sub">Level ${S.stats.level} · ${g.conquest.owned('player').length} lands · ${S.kills} foes felled · ${mins} minutes</p>
       <p>Play again and serve another house: a different holding, different allies, a different war.</p>

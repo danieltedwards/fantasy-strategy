@@ -139,13 +139,89 @@ function sample(arr, x, z) {
   const a = arr[j * NX + i], b = arr[j * NX + i + 1], c = arr[(j + 1) * NX + i], d = arr[(j + 1) * NX + i + 1];
   return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
 }
-export const heightAt = (x, z) => sample(H, x, z);
-export const onRoad = (x, z) => sample(ROAD_D, x, z) < 2.6;
+// ---------------------------------------------------------------- Skarrow, the isle to the north
+// A second, colder island across the strait. Its own heightfield; heightAt() switches over.
+export const SKARROW = { cx: 0, cz: -470, R: 104, x0: -150, z0: -610, W: 300, D: 290 };
+export const SK_LANDING = { x: 0, z: -372 };
+export const SK_THRONE = { x: 4, z: -534 };
+export const SK_FORTS = [
+  { id: 'frostgate', name: 'Frostgate', x: -58, z: -446 },
+  { id: 'ashmoor', name: 'Ashmoor', x: 58, z: -458 },
+  { id: 'blackspire', name: 'Blackspire', x: -30, z: -500 }
+];
+const SK_ROADS = [[SK_LANDING, SK_FORTS[0]], [SK_LANDING, SK_FORTS[1]], [SK_FORTS[0], SK_FORTS[2]], [SK_FORTS[1], SK_FORTS[2]], [SK_FORTS[2], SK_THRONE], [SK_FORTS[1], SK_THRONE]];
+const SNX = Math.round(SKARROW.W / STEP) + 1, SNZ = Math.round(SKARROW.D / STEP) + 1;
+const SH = new Float32Array(SNX * SNZ), SC = new Float32Array(SNX * SNZ), SR = new Float32Array(SNX * SNZ);
+export const THRONE_R = 17;
+function skCoast(x, z) {
+  const dx = x - SKARROW.cx, dz = (z - SKARROW.cz) * 1.12, a = Math.atan2(dz, dx);
+  const r = SKARROW.R * (0.78 + 0.42 * fbm(Math.cos(a) * 1.6 + 31, Math.sin(a) * 1.6 + 17));
+  return r - Math.hypot(dx, dz);
+}
+function skRoad(x, z) {
+  let best = 1e9;
+  for (const [a, b] of SK_ROADS) {
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(a.x + t * dx - x, a.z + t * dz - z));
+  }
+  return best;
+}
+function skRaw(x, z, d, rd) {
+  if (d < 0) return -1.5 - Math.min(-d, 12) * 0.35;
+  let h = Math.min(1, d / 5) * 1.0;
+  const hills = fbm(x * 0.035 + 71, z * 0.035 + 3);
+  h += Math.max(0, hills - 0.4) * 13 * Math.min(1, d / 16);
+  // the Cinder Throne: a broken cone with a flat, black caldera floor
+  const r = Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z);
+  if (r < 44) h += Math.pow(1 - r / 44, 1.2) * 30;
+  const floor = Math.pow(1 - THRONE_R / 44, 1.2) * 30 + 1;
+  if (r < THRONE_R + 3) { const k = Math.max(0, (r - THRONE_R) / 3); h = floor * (1 - k) + h * k; }
+  if (rd < 4.5 && r >= 44) h = h * (0.35 + 0.65 * rd / 4.5) + 0.8 * (1 - rd / 4.5);
+  for (const f of SK_FORTS) { const fd = Math.hypot(x - f.x, z - f.z); if (fd < 15) { const k = fd / 15; h = h * k * k + 1.2 * (1 - k * k); } }
+  const ld = Math.hypot(x - SK_LANDING.x, z - SK_LANDING.z); if (ld < 10) { const k = ld / 10; h = h * k + 0.9 * (1 - k); }
+  return h;
+}
+// the road up the mountain climbs steadily instead of flattening to sea level
+function skHeight(x, z) {
+  const i = (x - SKARROW.x0) / STEP, j = (z - SKARROW.z0) / STEP;
+  const ii = Math.max(0, Math.min(SNX - 2, Math.floor(i))), jj = Math.max(0, Math.min(SNZ - 2, Math.floor(j)));
+  const u = Math.min(1, Math.max(0, i - ii)), v = Math.min(1, Math.max(0, j - jj));
+  const A = SH[jj * SNX + ii], B = SH[jj * SNX + ii + 1], C = SH[(jj + 1) * SNX + ii], E = SH[(jj + 1) * SNX + ii + 1];
+  return A * (1 - u) * (1 - v) + B * u * (1 - v) + C * (1 - u) * v + E * u * v;
+}
+for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) {
+  const x = SKARROW.x0 + i * STEP, z = SKARROW.z0 + j * STEP, k = j * SNX + i;
+  const d = skCoast(x, z), rd = d > 0 ? skRoad(x, z) : 99;
+  SC[k] = d; SR[k] = rd;
+  let h = skRaw(x, z, d, rd);
+  // ramp: on the throne road the ground rises evenly toward the caldera
+  const r = Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z);
+  if (rd < 4.5 && r < 44 && r > THRONE_R) { const ramp = Math.pow(1 - THRONE_R / 44, 1.2) * 30 * (1 - (r - THRONE_R) / (44 - THRONE_R)) + 1; const k2 = 1 - rd / 4.5; h = h * (1 - k2) + ramp * k2; }
+  SH[k] = h;
+}
+export const inSkarrow = (x, z) => z < -300;
+export const heightAt = (x, z) => z < -300 ? skHeight(x, z) : sample(H, x, z);
+export const onRoad = (x, z) => z < -300 ? sampleSk(SR, x, z) < 2.6 : sample(ROAD_D, x, z) < 2.6;
+function sampleSk(arr, x, z) {
+  const i = Math.round((x - SKARROW.x0) / STEP), j = Math.round((z - SKARROW.z0) / STEP);
+  if (i < 0 || j < 0 || i >= SNX || j >= SNZ) return 99;
+  return arr[j * SNX + i];
+}
 
 // Can a unit stand here? Water and the high slopes of the Crownfell are closed
 // (the mountain opens in the last act).
 export const world = { crownOpen: false };
 export function walkable(x, z) {
+  if (z < -300) {
+    if (x < SKARROW.x0 + 1 || x > SKARROW.x0 + SKARROW.W - 1 || z < SKARROW.z0 + 1) return false;
+    const hs = heightAt(x, z);
+    if (hs < 0.25) return false;
+    // steep crags are closed; the caldera and the road up are open
+    const r = Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z);
+    if (r < THRONE_R + 1) return true;
+    return hs < 15 || sampleSk(SR, x, z) < 4;
+  }
   if (x < -199 || x > 199 || z < -259 || z > 259) return false;
   const h = heightAt(x, z);
   if (h < 0.25) return false;
@@ -278,7 +354,8 @@ export function buildTerrain(scene) {
   scene.add(glow);
 
   scatter(scene);
-  return { mesh, water, seaTex, glow };
+  const skarrow = buildSkarrow(scene);
+  return { mesh, water, seaTex, glow, skarrow };
 }
 
 function waterTexture() {
@@ -430,6 +507,114 @@ export function paintIslandHD(ctx, w, h, ownerColor) {
     if (Math.abs(d) < 0.55) c = [40, 32, 24];
     const i4 = (py * w + px) * 4;
     img.data[i4] = c[0]; img.data[i4 + 1] = c[1]; img.data[i4 + 2] = c[2]; img.data[i4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------------------------------------------------------------- Skarrow meshes
+function buildSkarrow(scene) {
+  const geo = new THREE.PlaneGeometry(SKARROW.W, SKARROW.D, SNX - 1, SNZ - 1);
+  geo.rotateX(-Math.PI / 2);
+  geo.translate(SKARROW.x0 + SKARROW.W / 2, 0, SKARROW.z0 + SKARROW.D / 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const black = [0.22, 0.21, 0.22], frost = [0.56, 0.63, 0.6], snow = [0.9, 0.93, 0.97], ash = [0.27, 0.25, 0.25], basalt = [0.16, 0.14, 0.14], path = [0.42, 0.38, 0.34], sea = [0.4, 0.5, 0.52];
+  for (let k = 0; k < pos.count; k++) {
+    const x = pos.getX(k), z = pos.getZ(k);
+    const i = Math.round((x - SKARROW.x0) / STEP), j = Math.round((z - SKARROW.z0) / STEP), idx = j * SNX + i;
+    const h = SH[idx], d = SC[idx], rd = SR[idx];
+    pos.setY(k, h);
+    let c;
+    if (d < 0) c = sea;
+    else if (d < 4) c = black;
+    else {
+      const v = fbm(x * 0.09, z * 0.09) * 0.16 - 0.08 + (hash(i * 5, j * 3) - 0.5) * 0.05;
+      c = frost.map(q => q + v);
+      const sn = Math.min(1, Math.max(0, (h - 5) / 5 + (fbm(x * 0.05 + 9, z * 0.05) - 0.5) * 1.2));
+      c = c.map((q, n) => q * (1 - sn) + snow[n] * sn);
+      if (rd < 2.4) c = path; else if (rd < 3.4) c = c.map((q, n) => (q + path[n]) / 2);
+    }
+    const r = Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z);
+    if (r < 44 && d > 0) { const t = Math.min(1, (44 - r) / 14); c = c.map((q, n) => q * (1 - t) + ash[n] * t); }
+    if (r < THRONE_R + 1) c = basalt;
+    if (r < THRONE_R + 3 && r > THRONE_R + 0.5) c = [0.55, 0.18, 0.06];
+    col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  // snowy pines, dead trees, rocks and ice
+  const pines = [], dead = [], rocks = [], ice = [];
+  for (let j = 0; j < SNZ; j++) for (let i = 0; i < SNX; i++) {
+    const idx = j * SNX + i, h = SH[idx], d = SC[idx], rd = SR[idx];
+    if (d < 5 || rd < 3 || h < 0.6) continue;
+    const x = SKARROW.x0 + i * STEP + (hash(i + 77, j) - 0.5) * 1.6, z = SKARROW.z0 + j * STEP + (hash(j, i + 77) - 0.5) * 1.6;
+    if (SK_FORTS.some(f => Math.hypot(x - f.x, z - f.z) < 18) || Math.hypot(x - SK_LANDING.x, z - SK_LANDING.z) < 14) continue;
+    const r = Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z);
+    if (r < THRONE_R + 4) continue;
+    const roll = hash(i * 13 + 5, j * 7 + 9), forest = fbm(x * 0.03 - 20, z * 0.03 + 50);
+    if (r < 44) { if (roll < 0.03 * DENS) rocks.push([x, h, z, 0.8 + hash(i, j) * 1.8]); else if (roll < 0.045 * DENS) dead.push([x, h, z, 0.8 + hash(j, i) * 0.6]); continue; }
+    if (forest > 0.52 && roll < (forest - 0.45) * 1.1 * DENS) pines.push([x, h, z, 0.8 + hash(i + 3, j) * 0.8]);
+    else if (roll < 0.008 * DENS) rocks.push([x, h, z, 0.6 + hash(i, j + 4) * 1.4]);
+    else if (roll < 0.012 * DENS) ice.push([x, h, z, 0.6 + hash(i + 1, j) * 0.9]);
+    else if (roll < 0.016 * DENS) dead.push([x, h, z, 0.7 + hash(j + 2, i) * 0.5]);
+  }
+  const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
+  const place = (geo, m, list, fn) => {
+    const im = new THREE.InstancedMesh(geo, m, Math.max(1, list.length)); im.count = list.length;
+    const o = new THREE.Object3D();
+    list.forEach((p, k) => { fn(o, p, k); o.updateMatrix(); im.setMatrixAt(k, o.matrix); });
+    im.castShadow = true; scene.add(im); return im;
+  };
+  const pineGeo = new THREE.ConeGeometry(1.05, 3.6, 7); pineGeo.translate(0, 2.2, 0);
+  const capGeo = new THREE.ConeGeometry(0.62, 1.5, 7); capGeo.translate(0, 3.45, 0);
+  const skirtGeo = new THREE.ConeGeometry(1.2, 0.5, 7); skirtGeo.translate(0, 1.0, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.2, 5); trunkGeo.translate(0, 0.6, 0);
+  const tf = (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0, p[0], 0); };
+  place(trunkGeo, lam(0x4a3626), pines, tf);
+  place(pineGeo, lam(0x24453a), pines, tf);
+  place(capGeo, lam(0xeef2f6), pines, tf);
+  place(skirtGeo, lam(0xdfe6ec), pines, tf);
+  // dead trees: a bare trunk with two crooked limbs
+  const deadGeo = new THREE.CylinderGeometry(0.1, 0.22, 3.0, 5); deadGeo.translate(0, 1.5, 0);
+  const limbGeo = new THREE.CylinderGeometry(0.05, 0.09, 1.4, 4); limbGeo.translate(0, 0.7, 0); limbGeo.rotateZ(0.9); limbGeo.translate(0, 1.9, 0);
+  const limb2 = limbGeo.clone(); limb2.rotateY(2.4); limb2.scale(1, 0.8, 1);
+  place(deadGeo, lam(0x2e2622), dead, tf); place(limbGeo, lam(0x2e2622), dead, tf); place(limb2, lam(0x2e2622), dead, tf);
+  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  place(rockGeo, lam(0x5a5452), rocks, (o, p) => { o.position.set(p[0], p[1] + p[3] * 0.3, p[2]); o.scale.set(p[3], p[3] * 0.75, p[3]); o.rotation.set(p[0], p[2], 0); });
+  const iceGeo = new THREE.OctahedronGeometry(0.6, 0); iceGeo.scale(0.6, 2.0, 0.6); iceGeo.translate(0, 1.0, 0);
+  const iceM = lam(0xbfe6ff, { emissive: 0x4a8ab0, emissiveIntensity: 0.5, transparent: true, opacity: 0.85 });
+  place(iceGeo, iceM, ice, (o, p) => { o.position.set(p[0], p[1], p[2]); o.scale.setScalar(p[3]); o.rotation.set(0.2 * Math.sin(p[0]), p[2], 0.25 * Math.cos(p[2])); });
+  pines.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.45 * p[3] }));
+  dead.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.25 * p[3] }));
+  rocks.forEach(p => addCollider({ t: 'c', x: p[0], z: p[2], r: 0.8 * p[3] }));
+  // the throne's glow
+  const glow = new THREE.PointLight(0xff4a1a, 3, 70, 1.4);
+  glow.position.set(SK_THRONE.x, skHeight(SK_THRONE.x, SK_THRONE.z) + 8, SK_THRONE.z);
+  scene.add(glow);
+  return { mesh, glow };
+}
+
+// a small map of Skarrow for the minimap
+export function paintSkarrow(ctx, w, h) {
+  const img = ctx.createImageData(w, h);
+  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    const x = SKARROW.x0 + (px / w) * SKARROW.W, z = SKARROW.z0 + (py / h) * SKARROW.D;
+    const d = sampleSk(SC, x, z), hh = skHeight(x, z);
+    let c;
+    if (d < 0) c = [38, 80, 104]; else if (d < 2.5) c = [70, 66, 66];
+    else {
+      c = hh > 8 ? [228, 232, 238] : [140, 158, 152];
+      if (sampleSk(SR, x, z) < 1.6) c = [120, 104, 88];
+      if (Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z) < 44) c = [80, 74, 72];
+      if (Math.hypot(x - SK_THRONE.x, z - SK_THRONE.z) < THRONE_R) c = [170, 60, 30];
+      const e = 1.2, shade = (skHeight(x - e, z - e) - skHeight(x + e, z + e)) * 0.1;
+      c = c.map(v => v * (1 + Math.max(-0.35, Math.min(0.35, shade))));
+    }
+    if (Math.abs(d) < 0.6) c = [30, 26, 22];
+    const o = (py * w + px) * 4;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
 }

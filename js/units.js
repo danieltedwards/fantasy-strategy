@@ -21,7 +21,12 @@ export const TYPES = {
   troll:    { hp: 280, speed: 3.8, dmg: 24, range: 3.6, windup: 0.9, recover: 1.0, cooldown: 1.9, slam: true, xp: 80, gold: 28, aggro: 16, scale: 1.9, heavy: true, look: { build: 'troll', armor: 'none', helm: false, skin: 0x7f9468, hair: 0x5d6e4c, color: 0x6f6a4a, trim: 0x4a3a2a, weapon: 'club', shield: false } },
   wraith:   { hp: 64, speed: 6.4, dmg: 13, range: 2.7, windup: 0.5, recover: 0.5, cooldown: 1.1, block: 0.15, xp: 26, gold: 6, aggro: 17, model: 'wraith', look: { weapon: 'sword', shield: false, armor: 'robe', helm: false, hood: 0x2a3a40, color: 0x2a3a40, trim: 0x5a8a9a, ragged: true } },
   spider:   { hp: 42, speed: 7.4, dmg: 9, range: 2.3, windup: 0.35, recover: 0.6, cooldown: 1.0, xp: 16, gold: 3, aggro: 15, model: 'spider', scale: 1.1, beast: true },
-  wyrmling: { hp: 30, speed: 6, dmg: 9, range: 2.2, windup: 0.4, recover: 0.6, cooldown: 1.2, xp: 10, gold: 2, aggro: 30, look: { weapon: 'staff', shield: false, helm: false, hood: 0x2a1a18, color: 0x3a2420, trim: 0xff6a2a, armor: 'robe' } }
+  wyrmling: { hp: 30, speed: 6, dmg: 9, range: 2.2, windup: 0.4, recover: 0.6, cooldown: 1.2, xp: 10, gold: 2, aggro: 30, look: { weapon: 'staff', shield: false, helm: false, hood: 0x2a1a18, color: 0x3a2420, trim: 0xff6a2a, armor: 'robe' } },
+  // the Kindled of Skarrow
+  ashknight:  { hp: 150, speed: 5.0, dmg: 18, range: 3.4, windup: 0.7, recover: 0.7, cooldown: 1.4, block: 0.3, slam: true, combo: 2, xp: 50, gold: 14, aggro: 17, scale: 1.15, look: { weapon: 'greatsword', shield: false, armor: 'plate', color: 0x2a2426, trim: 0xff6a2a, plume: 0xff5a1a, cape: 0x3a1210 } },
+  frosttroll: { hp: 380, speed: 3.9, dmg: 28, range: 3.8, windup: 0.95, recover: 1.0, cooldown: 1.8, slam: true, xp: 100, gold: 30, aggro: 17, scale: 2.0, heavy: true, look: { build: 'troll', armor: 'none', helm: false, skin: 0x9ab4c4, hair: 0xe8f0f6, color: 0x5a6a78, trim: 0x3a4a58, weapon: 'club', shield: false } },
+  icewraith:  { hp: 80, speed: 6.6, dmg: 15, range: 2.8, windup: 0.5, recover: 0.5, cooldown: 1.0, block: 0.15, xp: 30, gold: 7, aggro: 18, model: 'wraith', look: { weapon: 'sword', shield: false, armor: 'robe', helm: false, hood: 0x4a6a80, color: 0x3a5a70, trim: 0xbfe6ff, ragged: true } },
+  kindarcher: { hp: 44, speed: 4.8, dmg: 12, range: 16, keep: 9, windup: 0.8, recover: 0.5, cooldown: 2.0, ranged: true, xp: 18, gold: 5, aggro: 20, look: { weapon: 'bow', shield: false, helm: false, hood: 0x2a1a18, color: 0x3a2420, trim: 0xff6a2a, armor: 'leather', quiver: true } }
 };
 
 let NEXT = 1;
