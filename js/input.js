@@ -43,10 +43,12 @@ export class Input {
     this.canvas = canvas;
     document.addEventListener('pointerlockchange', () => {
       if (!this.locked()) { this.unlockAt = performance.now(); this.mouseAttack = false; this.mouseBlock = false; }
-      else if (this.onLock) this.onLock();
+      else { this.lockFailed = false; if (this.onLock) this.onLock(); }
     });
+    // some browsers refuse the capture (or need a moment after Esc); free look still works
+    document.addEventListener('pointerlockerror', () => { this.lockFailed = true; });
     canvas.addEventListener('mousedown', e => {
-      // in the close view the first click captures the mouse (and does not swing)
+      // the first click captures the mouse (and does not swing)
       if (e.button === 0 && this.lookOK && !this.locked() && !this.touchedRecently()) { e.preventDefault(); this.lockMouse(); return; }
       if (e.button === 0) { this.pressed.attack = true; this.mouseAttack = true; }
       if (e.button === 2) this.mouseBlock = true;
@@ -59,7 +61,15 @@ export class Input {
         this.pitchAcc += e.movementY * k * (this.invertY ? -1 : 1);
         return;
       }
-      if (this.midDrag != null) { this.yawAcc -= (e.clientX - this.midDrag) * 0.008; this.midDrag = e.clientX; } });
+      if (this.midDrag != null) { this.yawAcc -= (e.clientX - this.midDrag) * 0.008; this.midDrag = e.clientX; return; }
+      // not captured yet: moving the mouse over the world still steers the camera,
+      // it just stops at the edge of the screen until you click to capture it
+      if (this.lookOK && e.target === canvas && !this.touchedRecently() && Math.abs(e.movementX) + Math.abs(e.movementY) < 200) {
+        const k = 0.0022 * this.sens;
+        this.yawAcc -= e.movementX * k;
+        this.pitchAcc += e.movementY * k * (this.invertY ? -1 : 1);
+      }
+    });
     addEventListener('mouseup', e => { if (e.button === 1) this.midDrag = null; });
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoomAcc *= Math.exp(e.deltaY * 0.0012); }, { passive: false });
     // two fingers on the world: twist to turn the camera, pinch to zoom. No panning.

@@ -225,3 +225,7 @@ body.compact #capbox { bottom: 30%; font-size: .85rem; padding: 5px 12px; }
 
 .slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: .95rem; color: #3a2c1e; padding: 4px 2px; }
 .slider input { grid-column: 1 / -1; width: 100%; accent-color: #8a5a2b; }
+
+#lookchip { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5; pointer-events: none; padding: 6px 14px; border-radius: 999px; background: rgba(30, 22, 14, .72); color: #f3e6cc; font-size: .85rem; letter-spacing: .02em; white-space: nowrap; }
+#lookchip[hidden], #lookdot[hidden] { display: none; }
+#lookdot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 245, 220, .8); box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); pointer-events: none; z-index: 5; }

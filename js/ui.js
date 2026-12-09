@@ -432,7 +432,7 @@ export class UI {
         <button class="btn" data-a="inv">Invert look up/down: ${g.input.invertY ? 'on' : 'off'}</button>
         <button class="btn" data-a="title">Save and quit to title</button>
       </div>
-      <div class="controls"><b>Keyboard and mouse</b> Move WASD · Look: click the world to capture the mouse (close view), Esc frees it · Attack J / left-click · Block K / right-click · Roll Space · Sprint Shift · Use F · Map M · Character C · Weapons 1–5 or R · Turn camera Q/E · Zoom wheel · Camera view V<br><b>Touch</b> Stick to move · drag one finger on the world to look · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll · weapon button switches · pinch to zoom</div>
+      <div class="controls"><b>Keyboard and mouse</b> Move WASD · Look: move the mouse over the world, or click to lock it to the camera (Esc frees it) · Attack J / left-click · Block K / right-click · Roll Space · Sprint Shift · Use F · Map M · Character C · Weapons 1–5 or R · Turn camera Q/E · Zoom wheel · Camera view V<br><b>Touch</b> Stick to move · drag one finger on the world to look · ⚔ attack (tap fast for a combo) · 🛡 hold to block · ↻ roll · weapon button switches · pinch to zoom</div>
     `);
     sh.querySelector('[data-a="resume"]').onclick = () => this.close();
     sh.querySelector('[data-a="music"]').onclick = e => { g.audio.setMusic(!g.audio.musicOn); e.target.textContent = `Music: ${g.audio.musicOn ? 'on' : 'off'}`; };

@@ -402,6 +402,22 @@ class Game {
     return best;
   }
 
+  // a small chip at the bottom of the screen says how to take the camera with the mouse,
+  // and a dot marks the centre while the mouse is captured
+  updateLookChip(lookOK) {
+    if (!this.lookChip) {
+      this.lookChip = document.createElement('div'); this.lookChip.id = 'lookchip'; document.body.appendChild(this.lookChip);
+      this.lookDot = document.createElement('div'); this.lookDot.id = 'lookdot'; document.body.appendChild(this.lookDot);
+    }
+    const inp = this.input, mouse = matchMedia('(pointer: fine)').matches && !inp.touchedRecently();
+    const locked = inp.locked();
+    const showChip = lookOK && mouse && !locked;
+    const text = inp.lockFailed ? 'Mouse steers the camera · click again to lock it (Esc frees it)' : 'Click to lock the mouse to the camera · Esc frees it';
+    if (this.lookChip.textContent !== text) this.lookChip.textContent = text;
+    this.lookChip.hidden = !showChip;
+    this.lookDot.hidden = !(lookOK && locked && this.camMode === 'near');
+  }
+
   setCamMode(m) {
     this.camMode = m;
     try { localStorage.setItem('oathbound.cam', m); } catch (e) { /* storage unavailable */ }
@@ -422,13 +438,11 @@ class Game {
       if (inp.weaponSlot != null && this.S.weapons[inp.weaponSlot]) this.equip(this.S.weapons[inp.weaponSlot]);
       if (inp.pausePressed) this.ui.modalOpen ? this.ui.close() : this.ui.openPause();
     }
-    // camera: mouse look (close view), one-finger drag, twist and pinch (touch), wheel and Q/E
-    const lookOK = this.camMode === 'near' && !!this.player && this.paused === 0 && !this.ui.modalOpen;
+    // camera: mouse look (either view), one-finger drag, twist and pinch (touch), wheel and Q/E
+    const lookOK = !!this.player && this.paused === 0 && !this.ui.modalOpen;
     this.input.lookOK = lookOK;
     if (!lookOK) this.input.freeMouse();
-    if (lookOK && !this.lookHinted && !this.input.touchedRecently() && matchMedia('(pointer: fine)').matches) {
-      this.lookHinted = true; this.ui.toast('Click the world and your mouse steers the camera. Esc frees it.');
-    }
+    this.updateLookChip(lookOK);
     this.camYaw += this.input.consumeYaw() + inp.turn * dt * 2;
     const dp = this.input.consumePitch();
     if (this.camMode === 'near') this.camPitch = Math.min(0.95, Math.max(0.12, this.camPitch + dp));
